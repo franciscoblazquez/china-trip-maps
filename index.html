@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>China trip maps</title>
+<meta name="description" content="Animated, interactive route maps of seven trips through China, Hong Kong and Taiwan between 2024 and 2027, one tab per trip. Press play to watch each flight, train ride and day trip draw across the map, or click a stop, a city or a day on the timeline to see hotels, times and stations. Blue-and-white porcelain colours with vermilion routes and brush-lettered Chinese place names. A travel route animation, journey map and itinerary viewer.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1533" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trip maps">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+SC:wght@600&family=Ma+Shan+Zheng&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1533);
+--ink:light-dark(#0f1c3f,#e8edfb);
+--mut:light-dark(#4b5b83,#a3b0d4);
+--line:light-dark(#d7dff0,#24326a);
+--sea:light-dark(#2b4c9c,#08112d);
+--land:light-dark(#ffffff,#24335f);
+--land2:light-dark(#d3dcf0,#141f42);
+--bord:light-dark(#9aaed8,#3a4f8a);
+--grat:light-dark(rgba(255,255,255,.16),rgba(255,255,255,.07));
+--red:light-dark(#d4301b,#ff5a3d);
+--halo:light-dark(#ffffff,#0c1533);
+--tint:light-dark(#fce9e5,#3b1e33);
+--seg:light-dark(#e4eaf8,#1a2754)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2{font-family:'Noto Serif SC',Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+#tabs{display:flex;gap:4px;padding:10px max(14px,env(safe-area-inset-left,0px)) 0;overflow-x:auto;position:relative;flex:none;scrollbar-width:thin}
+#tabs a{flex:none;display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 14px;border-radius:10px;color:var(--ink);text-decoration:none;line-height:1.25}
+#tabs a b{font-weight:600;font-size:15px}
+#tabs a small{font-size:13px;color:var(--mut)}
+#tabs a:hover{background:var(--seg)}
+#tabs a[aria-selected=true]{background:var(--red);color:#fff}
+#tabs a[aria-selected=true] small{color:#fff}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between;padding:12px max(20px,env(safe-area-inset-left,0px)) 14px;flex:none}
+h1{font-size:clamp(28px,3.4vw,40px)}
+header p{margin:6px 0 0;color:var(--mut)}
+.kpi{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0}
+.kpi div{display:flex;flex-direction:column-reverse}
+.kpi dt{font-size:13px;color:var(--mut)}
+.kpi dd{margin:0;font:600 26px/1.1 'Noto Serif SC',Georgia,serif}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0;border-top:1px solid var(--line)}
+#mapcol{display:flex;flex-direction:column;min-height:0}
+#map{flex:1;position:relative;background:var(--sea);min-height:320px;overflow:hidden;touch-action:none}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#svg:active{cursor:grabbing}
+#msg{position:absolute;left:14px;bottom:12px;margin:0;font-size:13px;color:#fff;background:rgba(0,0,0,.28);padding:4px 10px;border-radius:4px}
+.cty{fill:var(--land2);stroke:var(--bord);stroke-width:.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.cty.on{fill:var(--land)}
+.grat{fill:none;stroke:var(--grat);stroke-width:1;vector-effect:non-scaling-stroke}
+.gc{fill:none;stroke:var(--halo);stroke-opacity:.45;stroke-width:3.6;stroke-linecap:round}
+.gh{fill:none;stroke:var(--red);stroke-opacity:.75;stroke-width:1.6;stroke-dasharray:2 5;stroke-linecap:round}
+.cs{fill:none;stroke:var(--halo);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.mn{fill:none;stroke:var(--red);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.rail .cs{stroke-width:8}
+.rail .mn{stroke-width:4.4}
+.road .cs{stroke-width:7}
+.road .mn{stroke-width:4.4;stroke-dasharray:.1 6.5}
+.ti{fill:none;stroke:var(--halo);stroke-width:1.6;stroke-dasharray:3 4}
+.nd{cursor:pointer}
+.hit{fill:transparent}
+.dot{fill:var(--halo);stroke:var(--red);stroke-width:2}
+.dot.v{fill:var(--red);stroke:var(--halo)}
+.pulse{fill:none;stroke:var(--halo);stroke-width:2.5;transform-box:fill-box;transform-origin:center;animation:pl 1.6s ease-out infinite;display:none}
+.nd.now .pulse{display:inline}
+@keyframes pl{from{transform:scale(.7);opacity:1}to{transform:scale(2.6);opacity:0}}
+.lab{paint-order:stroke;stroke:var(--halo);stroke-width:4px;stroke-linejoin:round;fill:var(--ink);pointer-events:none}
+.lab .hz{font:21px 'Ma Shan Zheng','Noto Serif SC',serif}
+.lab .en{font:500 13px Inter,system-ui,sans-serif}
+.nd.now .lab .en{font-weight:600}
+.veh{fill:var(--red);stroke:var(--halo);stroke-width:1.6;stroke-linejoin:round}
+#bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 16px 8px}
+.btns{display:flex;gap:8px;align-items:center}
+button{font:inherit;color:inherit}
+.btns button{min-width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:500;font-size:15px;padding:0 12px}
+.btns button:hover{background:var(--seg)}
+.btns svg{width:20px;height:20px;fill:currentColor;flex:none}
+.btns .pri{width:54px;height:54px;border-radius:50%;background:var(--red);border-color:var(--red);color:#fff;padding:0}
+.btns .pri:hover{background:var(--red);filter:brightness(1.08)}
+.btns .pri svg{width:26px;height:26px}
+#read{margin:0;font:600 19px 'Noto Serif SC',Georgia,serif;white-space:nowrap;text-align:center;flex:1}
+button:focus-visible,#strip:focus-visible,#tabs a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#strip{position:relative;height:38px;margin:0 16px;cursor:pointer;touch-action:pan-y;border-radius:6px}
+#strip::before{content:'';position:absolute;left:0;right:0;top:18px;height:2px;background:var(--line)}
+.sg{position:absolute;top:4px;bottom:4px;border-radius:4px}
+.sg.stay{background:var(--seg);display:flex;align-items:center;justify-content:center;overflow:hidden;font:16px 'Ma Shan Zheng','Noto Serif SC',serif;color:var(--ink);white-space:nowrap}
+.sg.stay.vis{top:9px;bottom:9px}
+.sg.stay.cur{background:var(--red);color:#fff}
+.sg.stay.sm span{display:none}
+.sg.leg{background:var(--red);top:15px;bottom:15px;min-width:3px;border-radius:2px}
+.sg.leg.rl{top:14px;bottom:14px}
+#head{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;pointer-events:none}
+#ticks{position:relative;height:26px;margin:2px 16px 10px;font-size:13px;color:var(--mut)}
+.tk{position:absolute;top:0;width:1px;height:5px;background:var(--bord)}
+.tl{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
+.tl.first{transform:none}
+aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);padding:18px 16px 12px 20px}
+#card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 16px;align-items:start;padding:0 4px 16px 0;border-bottom:1px solid var(--line);max-height:46vh;overflow:auto}
+#seal{background:var(--red);color:#fff;font:34px/1.08 'Ma Shan Zheng','Noto Serif SC',serif;writing-mode:vertical-rl;padding:10px 7px;border-radius:6px;min-height:84px;min-width:52px;display:flex;align-items:center;justify-content:center;letter-spacing:2px;white-space:nowrap}
+#seal.lg{font-size:26px}
+#cKind{margin:0;font-weight:600;font-size:14px;color:var(--red)}
+#cName{font-size:clamp(24px,2.4vw,30px);margin:3px 0 6px}
+#cWhen{margin:0;color:var(--mut)}
+#cInfo{grid-column:1/-1;margin:0;display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:6px 12px;font-size:15px;line-height:1.45}
+#cInfo dt{color:var(--mut)}
+#cInfo dd{margin:0}
+aside h2{font-size:20px;margin:16px 0 6px}
+#list{list-style:none;margin:0 -6px 0 -10px;padding:0 6px 0 0;overflow:auto;position:relative;flex:1}
+.row{display:grid;grid-template-columns:5.4em 22px minmax(0,1fr);gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:9px 10px;cursor:pointer;min-height:44px;align-items:start;line-height:1.4}
+.row:hover{background:var(--seg)}
+.row.cur{background:var(--tint)}
+.row .dt{color:var(--mut);font-size:13px;padding-top:2px}
+.row svg{width:20px;height:20px;fill:var(--red);margin-top:1px}
+.row b{display:block;font-weight:600;font-size:15px}
+.row b i{font:normal 17px 'Ma Shan Zheng','Noto Serif SC',serif;margin-right:4px}
+.row small{display:block;color:var(--mut);font-size:13px}
+.note{font-size:13px;color:var(--mut);margin:12px 0 0}
+@media(max-width:900px){
+ html,body{height:auto}
+ body{display:block}
+ main{display:block}
+ #map{height:clamp(340px,60vh,620px);flex:none}
+ aside{border:0;padding:20px 16px}
+ #card{max-height:none;overflow:visible}
+ #list{overflow:visible;margin:0 -10px}
+}
+@media(max-width:520px){
+ #read{order:-1;flex-basis:100%}
+ #bar{justify-content:center}
+ .btns button .lbl{display:none}
+}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style>
+</head>
+<body>
+<nav id="tabs" role="tablist" aria-label="Trips"></nav>
+<header>
+ <div>
+  <h1 id="ttl">Nine cities in 32 days</h1>
+  <p id="sub">Zurich → China → Zurich · 19 April – 20 May 2024</p>
+ </div>
+ <dl class="kpi">
+  <div><dt>Flights</dt><dd id="kF">10</dd></div>
+  <div><dt>Train rides</dt><dd id="kT">5</dd></div>
+  <div><dt>Hotel nights</dt><dd id="kN">29</dd></div>
+  <div><dt>Distance</dt><dd id="km">≈28,500 km</dd></div>
+ </dl>
+</header>
+<main>
+ <section id="mapcol" aria-label="Route map">
+  <div id="map">
+   <svg id="svg" role="img" aria-label="Map of the trip's route"><g id="geo"><path id="grat" class="grat"/><g id="lands"></g></g><g id="ov"></g></svg>
+   <p id="msg">Loading coastlines…</p>
+  </div>
+  <div id="bar">
+   <div class="btns">
+    <button id="bRe" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+    <button id="bPrev" aria-label="Previous stop"><svg viewBox="0 0 24 24"><path d="M6 5h2.2v14H6zM19 5v14L9 12z"/></svg></button>
+    <button id="bPlay" class="pri" aria-label="Play"><svg viewBox="0 0 24 24"><path id="playIc" d="M8 5v14l11-7z"/></svg></button>
+    <button id="bNext" aria-label="Next stop"><svg viewBox="0 0 24 24"><path d="M15.8 5H18v14h-2.2zM5 5l10 7-10 7z"/></svg></button>
+   </div>
+   <p id="read" aria-live="polite">Day 1 · Fri 19 Apr</p>
+   <div class="btns">
+    <button id="bSpd" aria-label="Playback speed">1×</button>
+    <button id="bFit" aria-label="Show whole trip"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg><span class="lbl">Whole trip</span></button>
+   </div>
+  </div>
+  <div id="strip" role="slider" tabindex="0" aria-label="Trip timeline" aria-valuemin="0" aria-valuemax="32" aria-valuenow="0"><div id="segs"></div><div id="head"></div></div>
+  <div id="ticks"></div>
+ </section>
+ <aside>
+  <div id="card">
+   <div id="seal">苏黎世</div>
+   <div>
+    <p id="cKind">Start</p>
+    <h2 id="cName">Zurich</h2>
+    <p id="cWhen">Fri 19 Apr 2024</p>
+   </div>
+   <dl id="cInfo"></dl>
+  </div>
+  <h2>Itinerary</h2>
+  <ol id="list"></ol>
+  <p class="note">Distances are straight lines between places. Where the itinerary gives no time for a train or flight, the animation picks a likely one, and the card says the time is still to be decided. Coastlines: Natural Earth.</p>
+ </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Places (city centres or hotel districts); c = country code for shading the map
+const N={
+ zrh:{en:'Zurich',hz:'苏黎世',ll:[8.5417,47.3769],c:'756',p:'rbtl'},
+ cdg:{en:'Paris CDG',hz:'巴黎',ll:[2.5479,49.0097],c:'250',p:'ltbr'},
+ brg:{en:'Bregenz',hz:'布雷根茨',ll:[9.7471,47.5031],c:'040',p:'rtbl'},
+ muc:{en:'Munich',hz:'慕尼黑',ll:[11.576,48.137],c:'276',p:'trbl'},
+ ist:{en:'Istanbul',hz:'伊斯坦布尔',ll:[28.7519,41.2753],c:'792',p:'tbrl'},
+ doh:{en:'Doha',hz:'多哈',ll:[51.6081,25.2731],c:'634',p:'brlt'},
+ auh:{en:'Abu Dhabi',hz:'阿布扎比',ll:[54.6511,24.433],c:'784',p:'brlt'},
+ mad:{en:'Madrid',hz:'马德里',ll:[-3.7038,40.4168],c:'724',p:'tlbr'},
+ ace:{en:'Lanzarote',hz:'兰萨罗特',ll:[-13.6052,28.9455],c:'724',p:'brtl'},
+ hkg:{en:'Hong Kong',hz:'香港',ll:[114.1716,22.2953],c:'344',p:'brlt'},
+ ckg:{en:'Chongqing',hz:'重庆',ll:[106.55,29.56],c:'156',p:'rbtl'},
+ ctu:{en:'Chengdu',hz:'成都',ll:[104.07,30.66],c:'156',p:'ltbr'},
+ can:{en:'Guangzhou',hz:'广州',ll:[113.268,23.1335],c:'156',p:'ltrb'},
+ szx:{en:'Shenzhen',hz:'深圳',ll:[114.0865,22.5435],c:'156',p:'rtlb'},
+ sha:{en:'Shanghai',hz:'上海',ll:[121.47,31.235],c:'156',p:'rtbl'},
+ pek:{en:'Beijing',hz:'北京',ll:[116.395,39.89],c:'156',p:'rtlb'},
+ syx:{en:'Sanya',hz:'三亚',ll:[109.51,18.25],c:'156',p:'blrt'},
+ hak:{en:'Haikou',hz:'海口',ll:[110.34,20.03],c:'156',p:'rltb'},
+ tcg:{en:'Taicang',hz:'太仓',ll:[121.13,31.457],c:'156',p:'trlb'},
+ suz:{en:'Suzhou',hz:'苏州',ll:[120.62,31.31],c:'156',p:'blrt'},
+ nkg:{en:'Nanjing',hz:'南京',ll:[118.79,32.06],c:'156',p:'ltrb'},
+ hgh:{en:'Hangzhou',hz:'杭州',ll:[120.17,30.26],c:'156',p:'lbrt'},
+ ngb:{en:'Ningbo',hz:'宁波',ll:[121.55,29.87],c:'156',p:'rbtl'},
+ wux:{en:'Wuxi',hz:'无锡',ll:[120.3,31.57],c:'156',p:'tlrb'},
+ fos:{en:'Foshan',hz:'佛山',ll:[113.12,23.02],c:'156',p:'lbtr'},
+ dgg:{en:'Dongguan',hz:'东莞',ll:[113.67,22.82],c:'156',p:'blrt'},
+ csx:{en:'Changsha',hz:'长沙',ll:[112.98,28.19],c:'156',p:'rlbt'},
+ wuh:{en:'Wuhan',hz:'武汉',ll:[114.3,30.59],c:'156',p:'rtlb'},
+ hfe:{en:'Hefei',hz:'合肥',ll:[117.28,31.86],c:'156',p:'tlrb'},
+ tao:{en:'Qingdao',hz:'青岛',ll:[120.33,36.07],c:'156',p:'rbtl'},
+ cgo:{en:'Zhengzhou',hz:'郑州',ll:[113.77,34.76],c:'156',p:'rtlb'},
+ xiy:{en:"Xi'an",hz:'西安',ll:[108.94,34.27],c:'156',p:'ltbr'},
+ dlc:{en:'Dalian',hz:'大连',ll:[121.64,38.92],c:'156',p:'rbtl'},
+ she:{en:'Shenyang',hz:'沈阳',ll:[123.43,41.8],c:'156',p:'rtlb'},
+ tsn:{en:'Tianjin',hz:'天津',ll:[117.2,39.13],c:'156',p:'rbtl'},
+ sjw:{en:'Shijiazhuang',hz:'石家庄',ll:[114.48,38.04],c:'156',p:'lbrt'},
+ tyn:{en:'Taiyuan',hz:'太原',ll:[112.55,37.87],c:'156',p:'lbtr'},
+ het:{en:'Hohhot',hz:'呼和浩特',ll:[111.67,40.84],c:'156',p:'tlrb'},
+ xnn:{en:'Xining',hz:'西宁',ll:[101.78,36.62],c:'156',p:'lbtr'},
+ inc:{en:'Yinchuan',hz:'银川',ll:[106.2,38.48],c:'156',p:'rtlb'},
+ lhw:{en:'Lanzhou',hz:'兰州',ll:[103.8,36.06],c:'156',p:'btlr'},
+ khn:{en:'Nanchang',hz:'南昌',ll:[115.89,28.68],c:'156',p:'rbtl'},
+ ynt:{en:'Yantai',hz:'烟台',ll:[121.39,37.54],c:'156',p:'rtbl'},
+ tna:{en:'Jinan',hz:'济南',ll:[117.02,36.66],c:'156',p:'lbtr'},
+ cgq:{en:'Changchun',hz:'长春',ll:[125.32,43.88],c:'156',p:'rtlb'},
+ hrb:{en:'Harbin',hz:'哈尔滨',ll:[126.63,45.76],c:'156',p:'rtlb'},
+ tpa:{en:'Taoyuan Airport',hz:'桃园',ll:[121.2332,25.0777],c:'158',p:'ltrb'},
+ tnn:{en:'Tainan',hz:'台南',ll:[120.21,22.997],c:'158',p:'lbtr'},
+ khh:{en:'Kaohsiung',hz:'高雄',ll:[120.3,22.63],c:'158',p:'rbtl'},
+ tch:{en:'Taichung',hz:'台中',ll:[120.68,24.14],c:'158',p:'rltb'},
+ tpe:{en:'Taipei',hz:'台北',ll:[121.507,25.043],c:'158',p:'rtbl'},
+ foc:{en:'Fuzhou',hz:'福州',ll:[119.3,26.08],c:'156',p:'ltbr'},
+ xmn:{en:'Xiamen',hz:'厦门',ll:[118.08,24.46],c:'156',p:'lbtr'},
+ kmg:{en:'Kunming',hz:'昆明',ll:[102.71,25.04],c:'156',p:'rbtl'},
+ ljg:{en:'Lijiang',hz:'丽江',ll:[100.23,26.87],c:'156',p:'rltb'},
+ lxa:{en:'Lhasa',hz:'拉萨',ll:[91.13,29.65],c:'156',p:'btlr'},
+ urc:{en:'Ürümqi',hz:'乌鲁木齐',ll:[87.62,43.79],c:'156',p:'btrl'},
+ kwe:{en:'Guiyang',hz:'贵阳',ll:[106.71,26.58],c:'156',p:'rbtl'},
+ nng:{en:'Nanning',hz:'南宁',ll:[108.37,22.82],c:'156',p:'lbtr'},
+ kwl:{en:'Guilin',hz:'桂林',ll:[110.29,25.27],c:'156',p:'rtlb'},
+ yso:{en:'Yangshuo',hz:'阳朔',ll:[110.49,24.78],c:'156',p:'rblt'},
+ pzh:{en:'Panzhou',hz:'盘州',ll:[104.47,25.71],c:'156',p:'tbrl'},
+ shl:{en:'Shilin',hz:'石林',ll:[103.33,24.77],c:'156',p:'rbtl'},
+ dli:{en:'Dali',hz:'大理',ll:[100.16,25.69],c:'156',p:'lbtr'},
+ dig:{en:'Shangri-La',hz:'香格里拉',ll:[99.7,27.83],c:'156',p:'ltrb'},
+ htx:{en:'Tiger Leaping Gorge',hz:'虎跳峡',ll:[100.06,27.2],c:'156',p:'lbtr'},
+ jhg:{en:'Xishuangbanna',hz:'西双版纳',ll:[100.8,22.01],c:'156',p:'rblt'}
+};
+
+// Trips, from the itinerary spreadsheets. stay: [[nights, hotel], ...] (addresses left out of this public copy)
+// visit: a day trip or stop; back: return to the current hotel; tod: rough time of day when none is set
+// px: extra rows for the place card; lx: extra rows for the leg card
+const TR=[
+{id:'apr-2024',tab:'Apr 2024',sub:'Zurich → China → Zurich · 19 April – 20 May 2024',start:'2024-04-19',end:'2024-05-20',legs:[
+ {f:'zrh',t:'cdg',m:'air',no:'AF 1815',codes:'ZRH–CDG',d:'2024-04-19',dep:'18:55',arr:'20:15',note:'Terminal 1'},
+ {f:'cdg',t:'hkg',m:'air',no:'AF 188',codes:'CDG–HKG',d:'2024-04-19',dep:'23:20',arr:'17:20',arrD:'2024-04-20'},
+ {f:'hkg',t:'ckg',m:'air',no:'HX 496',codes:'HKG–CKG',d:'2024-04-20',dep:'21:20',arr:'23:45',stay:[[2,'Atour Hotel Chongqing Liziba Lianglukou Subway Station']]},
+ {f:'ckg',t:'ctu',m:'rail',d:'2024-04-22',stay:[[3,'Holiday Inn Express Chengdu Tianfu Square']]},
+ {f:'ctu',t:'can',m:'air',no:'ZH 9444',codes:'TFU–CAN',d:'2024-04-25',dep:'18:00',arr:'20:25',note:'Terminal 2',stay:[[2,'True Go Hotel Guangzhou International Conference Center']]},
+ {f:'can',t:'hkg',m:'rail',d:'2024-04-27',stay:[[5,'The Salisbury YMCA Hong Kong']]},
+ {f:'hkg',t:'szx',m:'rail',d:'2024-05-02',stay:[[2,'The Skytel Hotel Shenzhen Central Park']]},
+ {f:'szx',t:'sha',m:'air',no:'ZH 9519',codes:'SZX–PVG',d:'2024-05-04',dep:'18:05',arr:'20:25',note:'Terminal 1',stay:[[5,'Park Inn by Radisson Shanghai Downtown']]},
+ {f:'sha',t:'pek',m:'rail',d:'2024-05-09',stay:[[5,'Holiday Inn Express Beijing Temple of Heaven']]},
+ {f:'pek',t:'hkg',m:'air',no:'UO 231',codes:'PKX–HKG',d:'2024-05-14',dep:'13:55',arr:'17:25',note:'Terminal 1',stay:[[1,'The Salisbury YMCA Hong Kong']]},
+ {f:'hkg',t:'syx',m:'air',no:'HX 161',codes:'HKG–SYX',d:'2024-05-15',dep:'11:05',arr:'12:45',note:'Terminal 1',stay:[[2,'Sanya Tropical Coast Hotel']]},
+ {f:'syx',t:'hak',m:'rail',d:'2024-05-17',stay:[[2,'Hainan Jingshan Hotel']]},
+ {f:'hak',t:'hkg',m:'air',no:'CX 313',codes:'HAK–HKG',d:'2024-05-19',dep:'16:30',arr:'18:05',note:'Terminal 2'},
+ {f:'hkg',t:'cdg',m:'air',no:'AF 185',codes:'HKG–CDG',d:'2024-05-19',dep:'22:05',arr:'05:45',arrD:'2024-05-20'},
+ {f:'cdg',t:'zrh',m:'air',no:'AF 1114',codes:'CDG–ZRH',d:'2024-05-20',dep:'09:10',arr:'10:25'}
+]},
+{id:'sep-2024',tab:'Sep 2024',sub:'Taicang → Shanghai → Munich · 13–23 September 2024',start:'2024-09-13',end:'2024-09-23',legs:[
+ {f:'tcg',t:'suz',m:'road',no:'Taxi',d:'2024-09-13',stay:[[2,'Ji Hotel Garden Hotel Suzhou']]},
+ {f:'suz',t:'nkg',m:'rail',d:'2024-09-15',tod:'night',note:'Night train',stay:[[2,'Atour Hotel Nanjing Xuanwumen']]},
+ {f:'nkg',t:'hgh',m:'rail',d:'2024-09-17',tod:'noon',note:'Around noon',stay:[[2,'Holiday Inn Express Hangzhou Westlake East']]},
+ {f:'hgh',t:'ngb',m:'rail',d:'2024-09-19',tod:'morning',note:'Morning train',stay:[[1,'Wyndham Grand Plaza Royale Ningbo']]},
+ {f:'ngb',t:'sha',m:'rail',d:'2024-09-20',tod:'morning',note:'Morning train',stay:[[2,'Country Inn & Suite by Radisson Shanghai Railway Station']]},
+ {f:'sha',t:'muc',m:'air',no:'LH 727',codes:'PVG–MUC',d:'2024-09-22',dep:'23:35',arr:'06:50',arrD:'2024-09-23',note:'Maglev to Pudong first · Terminal 2'}
+]},
+{id:'oct-2024',tab:'Oct 2024',sub:'Bregenz → Hong Kong → Bregenz · 17 October – 4 November 2024',start:'2024-10-17',end:'2024-11-04',legs:[
+ {f:'brg',t:'zrh',m:'rail',no:'EC 194',d:'2024-10-17',dep:'13:00',arr:'14:16',st:'Bregenz → Zürich'},
+ {f:'zrh',t:'ist',m:'air',no:'TK 1910',codes:'ZRH–IST',d:'2024-10-17',dep:'18:50',arr:'22:50'},
+ {f:'ist',t:'hkg',m:'air',no:'TK 70',codes:'IST–HKG',d:'2024-10-18',dep:'01:35',arr:'17:05',stay:[[2,'USA Hostel Hong Kong']]},
+ {f:'hkg',t:'fos',m:'rail',d:'2024-10-20',dep:'08:30',st:'Hong Kong West Kowloon → Guangzhou South',note:'Leave time for border control',stay:[[1,'7Days Inn Foshan Qiandeng Lake']]},
+ {f:'fos',t:'dgg',m:'rail',d:'2024-10-21',st:'Foshan/Guangzhou → Humen',stay:[[1,'Vienna Hotel Dongguan Humen Wanda Plaza']]},
+ {f:'dgg',t:'csx',m:'rail',d:'2024-10-22',stay:[[1,'北极星酒店（长沙高铁南站店）']]},
+ {f:'csx',t:'wuh',m:'rail',d:'2024-10-23',stay:[[2,'Poltton International All Suite Apartment']]},
+ {f:'wuh',t:'hfe',m:'rail',d:'2024-10-25',note:'The hotel is not near the station',stay:[[1,'Jinjiang Inn Hefei Huizhou Avenue']]},
+ {f:'hfe',t:'wux',m:'rail',d:'2024-10-26',stay:[[1,'Jinjiang Inn Select Wuxi Donglin Square Metro Station']]},
+ {f:'wux',t:'tao',m:'rail',d:'2024-10-27',dep:'09:28',note:'The only train of the day',stay:[[1,'Hua Qi Kaiserdom Hotel Zhongshan Road']]},
+ {f:'tao',t:'cgo',m:'rail',d:'2024-10-28',stay:[[1,'海菲酒店 郑州高铁东站CbD国际会展中心店']]},
+ {f:'cgo',t:'xiy',m:'rail',d:'2024-10-29',stay:[[2,"Fairfield by Marriott Xi'an North Station"]]},
+ {f:'xiy',t:'dlc',m:'air',no:'MU 6177',codes:'XIY–DLC',d:'2024-10-31',dep:'08:45',arr:'10:50',note:'China Eastern',stay:[[1,'Sun Moon Lake Hotel Dalian']]},
+ {f:'dlc',t:'she',m:'rail',d:'2024-11-01',stay:[[1,'Jinjiang Inn Shenyang Zhongshan Park']]},
+ {f:'she',t:'tsn',m:'rail',d:'2024-11-02',stay:[[1,'UrCove by Hyatt Tianjin West Railway']]},
+ {f:'tsn',t:'doh',m:'air',no:'QR 893',codes:'PKX–DOH',d:'2024-11-03',dep:'01:25',arr:'05:55',note:'Leaves from Beijing Daxing'},
+ {f:'doh',t:'muc',m:'air',no:'QR 57',codes:'DOH–MUC',d:'2024-11-03',dep:'09:10',arr:'13:25'},
+ {f:'muc',t:'brg',m:'rail',no:'EC 98',d:'2024-11-04',dep:'16:53',arr:'18:58',st:'München → Bregenz'}
+]},
+{id:'sep-2025',tab:'Sep 2025',sub:'Bregenz → Beijing → Harbin → Bregenz · 5 September – 6 October 2025',start:'2025-09-05',end:'2025-10-06',legs:[
+ {f:'brg',t:'zrh',m:'rail',no:'EC 290',d:'2025-09-05',dep:'07:00',arr:'08:16',note:'Stations not listed; Bregenz to Zürich assumed'},
+ {f:'zrh',t:'auh',m:'air',no:'EY 144',d:'2025-09-05',dep:'11:15',arr:'19:15',note:'Airports not listed; Zürich to Abu Dhabi assumed'},
+ {f:'auh',t:'pek',m:'air',no:'EY 888',d:'2025-09-05',dep:'21:15',arr:'08:50',arrD:'2025-09-06',note:'Lands at Beijing Daxing'},
+ {f:'pek',t:'sjw',m:'rail',no:'G609',d:'2025-09-06',dep:'14:22',arr:'15:30',st:'Beijing Fengtai → Shijiazhuang',note:'Daxing Airport Express and Line 10 to Fengtai first',stay:[[1,"Jinjiang Inn Shijiazhuang Ping'an Street"]]},
+ {f:'sjw',t:'tyn',m:'rail',no:'G623',d:'2025-09-07',dep:'09:35',arr:'11:06',st:'Shijiazhuang → Taiyuan South',stay:[[1,'Goldmet Inn Taiyuan Dananamen']]},
+ {f:'tyn',t:'het',m:'rail',no:'D2790',d:'2025-09-08',dep:'08:40',arr:'12:09',st:'Taiyuan South → Hohhot East',stay:[[1,'Hohhot Shanghua Boutique Hotel']]},
+ {f:'het',t:'tyn',m:'rail',no:'D2798',d:'2025-09-09',dep:'07:08',arr:'10:34',st:'Hohhot East → Taiyuan South'},
+ {f:'tyn',t:'xnn',m:'rail',no:'D2821',d:'2025-09-09',dep:'11:48',arr:'19:45',st:'Taiyuan South → Xining',stay:[[1,'Holiday Inn Express Xining Railway Station']]},
+ {f:'xnn',t:'inc',m:'rail',no:'D2758',d:'2025-09-10',dep:'13:45',arr:'18:17',st:'Xining → Yinchuan',stay:[[1,'IU Hotel Yinchuan Railway Station']]},
+ {f:'inc',t:'lhw',m:'rail',no:'D8933',d:'2025-09-11',dep:'12:05',arr:'15:36',st:'Yinchuan → Lanzhou West',stay:[[1,'7Days Inn Lanzhou West Railway Station']]},
+ {f:'lhw',t:'ckg',m:'rail',no:'D156',d:'2025-09-12',dep:'12:54',arr:'20:16',st:'Lanzhou West → Chongqing North',stay:[[2,'MCSRH Hotel Chongqing Jiefangbei Chaotianmen']]},
+ {f:'ckg',t:'ctu',m:'rail',no:'G8614',d:'2025-09-14',dep:'10:33',arr:'11:47',st:'Chongqing West → Chengdu East',stay:[[2,'Echeng Hotel Chengdu Chunxi Road Taikoo Li']]},
+ {f:'ctu',t:'xiy',m:'rail',no:'G1574',d:'2025-09-16',dep:'10:33',arr:'14:21',st:"Chengdu East → Xi'an North",stay:[[2,"Holiday Inn Express Xi'an Bell Tower"]]},
+ {f:'xiy',t:'wuh',m:'rail',no:'G840',d:'2025-09-18',dep:'10:15',arr:'14:45',st:"Xi'an North → Wuhan",stay:[[2,'Holiday Inn Wuhan Riverside']]},
+ {f:'wuh',t:'nkg',m:'rail',no:'G1770',d:'2025-09-20',dep:'10:19',arr:'12:56',st:'Hankou → Nanjing South',stay:[[2,'Jumeirah Nanjing']]},
+ {f:'nkg',t:'suz',m:'rail',no:'G7375',d:'2025-09-22',dep:'10:58',arr:'11:55',st:'Nanjing South → Suzhou North',stay:[[2,'Pan Pacific Suzhou']],px:[['Included','Unlimited access to the Panmen Scenic Area']]},
+ {f:'suz',t:'wux',m:'rail',no:'D122',d:'2025-09-23',dep:'15:03',arr:'15:27',visit:1},
+ {f:'wux',t:'suz',m:'rail',no:'G7027',d:'2025-09-23',dep:'21:03',arr:'21:18',back:1},
+ {f:'suz',t:'hgh',m:'rail',no:'C2375',d:'2025-09-24',dep:'11:18',arr:'12:08',st:'Suzhou South → Hangzhou West',stay:[[2,'Holiday Inn Express Hangzhou Westlake East']]},
+ {f:'hgh',t:'ngb',m:'rail',no:'D2281',d:'2025-09-25',dep:'10:13',arr:'11:11',visit:1},
+ {f:'ngb',t:'hgh',m:'rail',no:'D3292',d:'2025-09-25',dep:'16:11',arr:'17:09',back:1},
+ {f:'hgh',t:'khn',m:'rail',no:'G1503',d:'2025-09-26',dep:'10:02',arr:'13:03',st:'Hangzhou East → Nanchang West',stay:[[1,'Vienna Hotel Nanchang Ruzi Road']]},
+ {f:'khn',t:'csx',m:'rail',no:'G403',d:'2025-09-27',dep:'10:41',arr:'11:52',st:'Nanchang West → Changsha South',stay:[[1,'Meixi Lake Hotel Luxury Collection']]},
+ {f:'csx',t:'szx',m:'rail',no:'G1175',d:'2025-09-28',dep:'15:40',arr:'19:04',st:'Changsha South → Shenzhen North',stay:[[1,'Atour Hotel Shenzhen Huaqiangbei Commercial Center'],[1,'Jinjiang Inn Shenzhen Airport']]},
+ {f:'szx',t:'ynt',m:'air',no:'ZH 8919',d:'2025-09-30',dep:'07:25',arr:'10:50',visit:1,note:'Destination not listed; Yantai assumed from the trip notes'},
+ {f:'ynt',t:'tna',m:'rail',no:'G2222',d:'2025-09-30',dep:'15:43',arr:'18:26',st:'To Jinan East',stay:[[2,"Jinjiang Inn Ji'nan Quancheng Park"]]},
+ {f:'tna',t:'cgq',m:'rail',no:'G1196',d:'2025-10-02',dep:'07:31',arr:'14:20',st:'Jinan East → Changchun West',stay:[[1,'Jinjiang Inn Changchun Renmin Avenue Guilin Road']]},
+ {f:'cgq',t:'hrb',m:'rail',no:'G705',d:'2025-10-03',dep:'10:48',arr:'11:44',stay:[[2,'Central Street Apartment 1']]},
+ {f:'hrb',t:'pek',m:'rail',no:'G906',d:'2025-10-05',dep:'09:38',arr:'14:26',st:'Harbin → Beijing Chaoyang'},
+ {f:'pek',t:'auh',m:'air',no:'EY 889',d:'2025-10-05',dep:'19:15',arr:'00:05',arrD:'2025-10-06',note:'Didi to the airport first'},
+ {f:'auh',t:'zrh',m:'air',no:'EY 143',d:'2025-10-06',dep:'02:25',arr:'07:00',note:'Airports not listed; Abu Dhabi to Zürich assumed'},
+ {f:'zrh',t:'brg',m:'rail',no:'ED 99',d:'2025-10-06',dep:'09:43',arr:'11:00',note:'Stations not listed; Zürich to Bregenz assumed'}
+]},
+{id:'dec-2025',tab:'Dec 2025',sub:'Madrid → Taiwan → Tibet → Hainan → Lanzarote · 26 November – 28 December 2025',start:'2025-11-26',end:'2025-12-28',legs:[
+ {f:'mad',t:'pek',m:'air',no:'CA 908',codes:'MAD–PEK',d:'2025-11-26',dep:'12:20',arr:'06:30',arrD:'2025-11-27',note:'Air China'},
+ {f:'pek',t:'tpa',m:'air',no:'CA 185',codes:'PEK–TPE',d:'2025-11-27',dep:'08:20',arr:'11:40',note:'Taiwan Arrival Card needed'},
+ {f:'tpa',t:'tnn',m:'rail',d:'2025-11-27',tod:'noon',note:'The hotel is right next to Tainan station',stay:[[1,'Tie Dao Hotel']]},
+ {f:'tnn',t:'khh',m:'rail',d:'2025-11-27',tod:'afternoon',visit:1},
+ {f:'khh',t:'tnn',m:'rail',d:'2025-11-27',tod:'evening',back:1},
+ {f:'tnn',t:'tch',m:'rail',d:'2025-11-28',tod:'morning',visit:1},
+ {f:'tch',t:'tpe',m:'rail',d:'2025-11-28',tod:'afternoon',stay:[[2,'TW Capsule Hostel']]},
+ {f:'tpe',t:'foc',m:'air',no:'MF 880',codes:'TPE–FOC',d:'2025-11-30',dep:'11:25',arr:'13:10',note:'Xiamen Airlines',stay:[[1,'7 Days Inn Fuzhou Three Lanes and Seven Alleys']]},
+ {f:'foc',t:'xmn',m:'rail',no:'D603',d:'2025-12-01',dep:'10:01',arr:'11:58',stay:[[1,'Hanting Hotel Xiamen Zhongshan Road']]},
+ {f:'xmn',t:'kmg',m:'air',no:'MF 8405',codes:'XMN–KMG',d:'2025-12-02',dep:'07:45',arr:'10:55',note:'Xiamen Airlines',stay:[[2,'Holiday Inn Kunming City Centre']]},
+ {f:'kmg',t:'ljg',m:'rail',no:'C118',d:'2025-12-03',dep:'09:08',arr:'12:55',visit:1},
+ {f:'ljg',t:'kmg',m:'rail',no:'C124',d:'2025-12-03',dep:'20:10',arr:'23:57',back:1},
+ {f:'kmg',t:'lxa',m:'air',no:'MU 9737',codes:'KMG–LXA',d:'2025-12-04',dep:'14:45',arr:'17:50',note:'China Eastern · Kunming Terminal 3',stay:[[3,'House of Shambhala (拉萨卓玛拉宫客栈)']],px:[['Fri 5 Dec','Potala Palace, Jokhang Temple, Barkhor Street'],['Sat 6 Dec','Dadong Village, Nyimatang Monastery, Sera Monastery']]},
+ {f:'lxa',t:'ctu',m:'air',no:'CA 2764',codes:'LXA–TFU',d:'2025-12-07',dep:'10:55',arr:'13:10',note:'Air China'},
+ {f:'ctu',t:'urc',m:'air',no:'CA 2527',codes:'TFU–URC',d:'2025-12-07',dep:'15:20',arr:'19:05',note:'Bags may need collecting and re-checking in Chengdu',stay:[[2,'GreenTree Eastern Hotel Xinjiang Urumqi Renmin Road']]},
+ {f:'urc',t:'kwe',m:'air',no:'CZ 6993',codes:'URC–KWE',d:'2025-12-09',dep:'08:50',arr:'13:00',note:'China Southern',stay:[[1,'IU Hotel Guiyang North Station Shibei Road']]},
+ {f:'kwe',t:'nng',m:'rail',no:'G3575',d:'2025-12-10',dep:'08:49',arr:'11:29',stay:[[1,'Echarm Plus Hotel Nanning Convention & Exhibition Center']]},
+ {f:'nng',t:'kwl',m:'rail',no:'C8668',d:'2025-12-11',dep:'09:57',arr:'11:56',stay:[[1,'Borrman Hotel Guilin Railway Station']]},
+ {f:'kwl',t:'szx',m:'rail',no:'G2961',d:'2025-12-12',dep:'14:01',arr:'17:18',st:'Guilin North → Shenzhen North',stay:[[1,'Mcsrh 麦嘉拾趣酒店 (深圳宝安流塘地铁站店)']]},
+ {f:'szx',t:'hkg',m:'rail',d:'2025-12-13',note:'Train not chosen yet',stay:[[5,'Best Western Hotel Causeway Bay']],px:[['Ideas','Macao, Kennedy Town, North Point']]},
+ {f:'hkg',t:'syx',m:'air',no:'UO 250',codes:'HKG–SYX',d:'2025-12-18',dep:'18:10',arr:'19:55',note:'HK Express',stay:[[2,'Swissôtel Sanya Yalong Bay'],[2,'Sanya Luyi Sea View Hotel'],[2,'Phoenix Island Resort Sanya']]},
+ {f:'syx',t:'hak',m:'rail',d:'2025-12-24',note:'Train not chosen yet',stay:[[3,'Jinjiang Inn Select Haikou Qilou Old Street Binhai Avenue']]},
+ {f:'hak',t:'ckg',m:'air',no:'HU 7471',codes:'HAK–CKG',d:'2025-12-27',dep:'16:00',note:'Hainan Airlines · a long wait in Chongqing'},
+ {f:'ckg',t:'mad',m:'air',no:'HU 727',codes:'CKG–MAD',d:'2025-12-28',dep:'02:30',note:'Hainan Airlines',lx:[['Also listed','A China Southern option via Shenzhen, leaving Haikou at 13:10']]},
+ {f:'mad',t:'ace',m:'air',no:'FR 2015',codes:'MAD–ACE',d:'2025-12-28',dep:'11:25',arr:'13:00',note:'Ryanair'}
+]},
+{id:'may-2026',tab:'May 2026',title:'Ten days in Yunnan',sub:'Yangshuo → Kunming → Xishuangbanna → Yangshuo · 8–17 May 2026',start:'2026-05-08',end:'2026-05-17',legs:[
+ {f:'yso',t:'pzh',m:'rail',no:'G3760',d:'2026-05-08',dep:'17:09',arr:'21:19',st:'Yangshuo → Panzhou'},
+ {f:'pzh',t:'kmg',m:'rail',no:'G2923',d:'2026-05-08',dep:'22:15',arr:'23:34',st:'Panzhou → Kunming South',stay:[[3,'Homeinn · neo Kunming Qingnian Road (如家酒店·neo 昆明青年路店)']],px:[['Sat 9 May','Flights TG 332 and TG 612 land in Kunming at 14:00']]},
+ {f:'kmg',t:'shl',m:'rail',no:'D8612',d:'2026-05-10',dep:'09:09',arr:'09:56',st:'Kunming → Shilin West',note:'Buy food the day before',visit:1,px:[['Plan','Didi to the Stone Forest']]},
+ {f:'shl',t:'kmg',m:'rail',no:'D8719',d:'2026-05-10',dep:'17:22',arr:'18:12',back:1,note:'Dinner in Kunming'},
+ {f:'kmg',t:'dli',m:'rail',no:'C8692',d:'2026-05-11',dep:'09:35',arr:'11:44',stay:[[1,'The Ancient City with Wind and Snow of Diffuse Floral Store (风雪故城·大理古城漫花店)']]},
+ {f:'dli',t:'dig',m:'rail',no:'C985',d:'2026-05-12',dep:'07:45',arr:'11:22',stay:[[1,'Shangri La Le Fu Ge Dan Inn (香格里拉乐福阁丹客栈)']]},
+ {f:'dig',t:'ljg',m:'rail',no:'D240',d:'2026-05-13',dep:'09:45',arr:'10:57',stay:[[2,'Yunmenxiyuan Inn (丽江云梦溪苑客栈)']]},
+ {f:'ljg',t:'htx',m:'rail',d:'2026-05-14',tod:'morning',visit:1,note:'Trains not chosen yet'},
+ {f:'htx',t:'ljg',m:'rail',d:'2026-05-14',tod:'evening',back:1,note:'Trains not chosen yet'},
+ {f:'ljg',t:'jhg',m:'rail',no:'C396',d:'2026-05-15',dep:'09:10',arr:'17:55',note:'Buy food the day before',stay:[[2,'Xishuangbanna Jinghong SKY Luxury Riverside Boutique Hotel (西双版纳景洪SKY轻奢江景美宿)']]},
+ {f:'jhg',t:'kmg',m:'rail',no:'C382',d:'2026-05-17',dep:'08:46',arr:'12:04',st:'Xishuangbanna → Kunming South',lx:[['Also listed','Flights TG 613, TG 315 and LH 763 from Kunming: 15:20–16:30, 18:50–21:50, 01:45–06:35']]},
+ {f:'kmg',t:'kwe',m:'rail',no:'G2890',d:'2026-05-17',dep:'13:06',arr:'15:38',st:'Kunming South → Guiyang North'},
+ {f:'kwe',t:'yso',m:'rail',no:'G2263',d:'2026-05-17',dep:'16:15',arr:'18:50',st:'Guiyang North → Yangshuo'}
+]},
+{id:'dec-2026',tab:'Dec 2026',sub:'Madrid → Chengdu → Shanghai → Madrid · 19 December 2026 – 10 January 2027',start:'2026-12-19',end:'2027-01-10',legs:[
+ {f:'mad',t:'can',m:'air',no:'CZ 378',codes:'MAD–CAN',d:'2026-12-19',dep:'10:50',arr:'06:30',arrD:'2026-12-20',note:'China Southern · Madrid T4S → Guangzhou T2'},
+ {f:'can',t:'ctu',m:'air',no:'CZ 3471',codes:'CAN–CTU',d:'2026-12-20',dep:'13:30',arr:'16:00',note:'China Southern · Guangzhou T2 → Chengdu Shuangliu T1',stay:[[3,'JI HOTEL Chengdu Chunxi Road Taisheng South Road']]},
+ {f:'ctu',t:'ckg',m:'rail',no:'G8611',d:'2026-12-23',dep:'10:40',arr:'11:42',st:'Chengdu East → Shapingba',note:'1st class',stay:[[2,'ISBELLO Lixin Landmark High Altitude Hotel (Jiefangbei Branch)']]},
+ {f:'ckg',t:'xiy',m:'rail',no:'G1834',d:'2026-12-25',dep:'10:57',arr:'16:19',st:"Chongqing West → Xi'an North",note:'1st class',stay:[[2,"ATOUR Xi'an Bell and Drum Tower Square"]],px:[['Sat 26 Dec','Mausoleum of Qin Shi Huang, booked']]},
+ {f:'xiy',t:'wuh',m:'rail',no:'G3908',d:'2026-12-27',dep:'11:11',arr:'14:55',st:"Xi'an East → Hankou",note:'1st class',stay:[[2,'SHUIYUNLAN Jianghan Road Pedestrian Street']]},
+ {f:'wuh',t:'csx',m:'rail',no:'G412',d:'2026-12-29',dep:'10:55',arr:'12:32',st:'Hankou → Changsha South',note:'Business class',stay:[[2,'TAI HOTEL of Changsha']]},
+ {f:'csx',t:'hgh',m:'rail',no:'G204',d:'2026-12-31',dep:'11:05',arr:'14:20',st:'Changsha South → Hangzhou East',note:'1st class',stay:[[2,'MERCURE Hangzhou West Lake']]},
+ {f:'hgh',t:'nkg',m:'rail',no:'G1492',d:'2027-01-02',dep:'11:04',arr:'12:36',st:'Hangzhou East → Nanjing South',note:'Premier class',stay:[[2,'HOME INN Nanjing Confucius Temple Scenic Area Wudingmen Subway Station Branch']]},
+ {f:'nkg',t:'suz',m:'rail',no:'G7009',d:'2027-01-04',dep:'10:58',arr:'12:12',st:'Nanjing → Suzhou',note:'1st class',stay:[[2,'PAN PACIFIC Suzhou']],px:[['Included','Unlimited access to the Panmen Scenic Area']]},
+ {f:'suz',t:'sha',m:'rail',no:'G7587',d:'2027-01-06',dep:'10:57',arr:'11:23',st:'Suzhou → Shanghai Hongqiao',note:'2nd class',stay:[[3,'HOTEL CHALET Shanghai']]},
+ {f:'sha',t:'pek',m:'air',no:'CA 1534',codes:'SHA–PEK',d:'2027-01-09',dep:'16:30',arr:'19:00',note:'Air China · Hongqiao T2 → Beijing Capital T3'},
+ {f:'pek',t:'mad',m:'air',no:'CA 907',codes:'PEK–MAD',d:'2027-01-10',dep:'01:55',arr:'07:20',note:'Air China · Beijing Capital T3 → Madrid T1'}
+]}
+];
+
+// Time helpers: D = days since the trip's first day, 00:00 local
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const TOD={morning:.375,noon:.52,afternoon:.62,evening:.76,night:.84},EST={air:[750,.6],rail:[200,.25],road:[45,.2]};
+const WORD=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];
+const utc=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const hm=s=>{const[h,m]=s.split(':').map(Number);return h/24+m/1440};
+let T0=0;
+const dateOf=n=>new Date(T0+Math.floor(n)*864e5);
+const fmt=n=>{const d=dateOf(n);return WD[d.getUTCDay()]+' '+d.getUTCDate()+' '+MON[d.getUTCMonth()]};
+const fmtY=n=>fmt(n)+' '+dateOf(n).getUTCFullYear();
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const nightsOf=l=>l.stay?l.stay.reduce((s,h)=>s+h[0],0):0;
+
+// Projection: one fixed base drawing in a 1000-unit box; the camera zooms it
+const proj=d3.geoAzimuthalEqualArea().rotate([-78,-36]).clipAngle(110);
+proj.fitExtent([[0,0],[1000,1000]],{type:'MultiPoint',coordinates:Object.values(N).map(c=>c.ll)});
+Object.values(N).forEach(c=>c.xy=proj(c.ll));
+const bbox=pts=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of pts){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return[[x0,y0],[x1,y1]]};
+const MIN=(()=>{const a=proj([110,25]),b=proj([115,25]);return Math.hypot(b[0]-a[0],b[1]-a[1])})();
+const grow=(b,m)=>{const cx=(b[0][0]+b[1][0])/2,cy=(b[0][1]+b[1][1])/2,w=Math.max(m,b[1][0]-b[0][0]),h=Math.max(m*.7,b[1][1]-b[0][1]);return[[cx-w/2,cy-h/2],[cx+w/2,cy+h/2]]};
+const nodeBox=k=>grow(bbox([N[k].xy]),MIN*1.3);
+
+function prep(tr){
+ const L=tr.L=tr.legs,t0=tr.T0=utc(tr.start),dn=s=>Math.round((utc(s)-t0)/864e5);
+ tr.days=dn(tr.end)+1;
+ let km=0,home=-1;const cities=new Set(),cs=new Set();
+ L.forEach((l,i)=>{
+  const a=N[l.f].ll,b=N[l.t].ll,ip=d3.geoInterpolate(a,b),n=l.m==='air'?80:16;
+  cs.add(N[l.f].c);cs.add(N[l.t].c);
+  l.km=Math.round(d3.geoDistance(a,b)*6371);km+=l.km;
+  const raw=d3.range(n+1).map(j=>proj(ip(j/n)));
+  const s=raw[0],e=raw[n],dx=e[0]-s[0],dy=e[1]-s[1],len=Math.hypot(dx,dy)||1;
+  const bu=l.m==='air'?(l.km>3000?.05:.14):0;
+  l.bp=raw.map((p,j)=>{const w=Math.sin(Math.PI*j/n)*bu*len;return[p[0]+dy/len*w,p[1]-dx/len*w]});
+  l.cl=[0];for(let j=1;j<=n;j++)l.cl.push(l.cl[j-1]+Math.hypot(l.bp[j][0]-l.bp[j-1][0],l.bp[j][1]-l.bp[j-1][1]));
+  l.day=dn(l.d);l.arrDay=dn(l.arrD||l.d);
+  l.a0=l.dep?l.day+hm(l.dep):l.day+(TOD[l.tod]??.45);
+  l.a1=l.arr?l.arrDay+hm(l.arr):null;
+  if(l.stay)home=i;else if(!l.back&&!l.visit)home=-1;
+  l.home=home;
+  if(l.stay||l.visit)cities.add(l.t);
+ });
+ L.forEach((l,i)=>{
+  const p=L[i-1],n=L[i+1];
+  if(p&&l.a0<p.a1+.005)l.a0=p.a1+.01;
+  if(l.a1==null){const[v,h]=EST[l.m];l.a1=l.a0+(l.km/v+h)/24;if(n&&n.dep&&l.a1>n.a0-.02)l.a1=n.a0-.02;l.est=1}
+  if(l.a1<l.a0+.01)l.a1=l.a0+.01;
+  if(l.visit)l.trip=n&&n.back?'day trip':'stop';
+ });
+ tr.DMAX=Math.min(tr.days-.01,L[L.length-1].a1+.12);
+ tr.km=km;tr.cs=cs;tr.nCities=cities.size;
+ tr.flights=L.filter(l=>l.m==='air').length;tr.trains=L.filter(l=>l.m==='rail').length;
+ tr.nights=L.reduce((s,l)=>s+nightsOf(l),0);
+ tr.box=bbox(L.flatMap(l=>l.bp));
+ tr.keys=[...new Set(L.flatMap(l=>[l.f,l.t]))];
+ tr.title=tr.title||(tr.nCities<10?WORD[tr.nCities]:tr.nCities)+' cities in '+tr.days+' days';
+}
+TR.forEach(prep);
+
+// Current trip
+let trip,L,DOM=32,DMAX=1,D=0;
+function stateAt(D){
+ for(let i=0;i<L.length;i++){
+  const l=L[i];
+  if(D<l.a0)return{kind:'place',prev:i-1,node:l.f,key:'p'+(i-1)};
+  if(D<l.a1)return{kind:'leg',i,p:(D-l.a0)/(l.a1-l.a0),key:'l'+i};
+ }
+ return{kind:'place',prev:L.length-1,node:L[L.length-1].t,key:'p'+(L.length-1)};
+}
+const placeKind=i=>i<0?'start':i===L.length-1?'end':L[i].stay?'stay':L[i].back&&L[i].home>=0?'back':L[i].visit?'visit':'transfer';
+
+// Map
+const svg=d3.select('#svg'),gGeo=d3.select('#geo'),mapEl=$('map');
+let T=d3.zoomIdentity,W=mapEl.clientWidth||600,H=mapEl.clientHeight||400,userCam=false,dirty=true,curBox=[[0,0],[1000,1000]];
+const zoom=d3.zoom().scaleExtent([.3,120]).extent(()=>[[0,0],[W,H]]).on('zoom',e=>{T=e.transform;gGeo.attr('transform',T);if(e.sourceEvent)userCam=true;dirty=true});
+svg.call(zoom);
+const path=d3.geoPath(proj);
+$('grat').setAttribute('d',path(d3.geoGraticule().step([10,10])()));
+function fitT(b){
+ const pad=W<520?34:70,dx=Math.max(1e-3,b[1][0]-b[0][0]),dy=Math.max(1e-3,b[1][1]-b[0][1]);
+ const k=Math.min(110,Math.max(.3,Math.min((W-2*pad)/dx,(H-2*pad)/dy)));
+ const cx=(b[0][0]+b[1][0])/2,cy=(b[0][1]+b[1][1])/2;
+ return d3.zoomIdentity.translate(W/2-k*cx,H/2-k*cy).scale(k);
+}
+function fly(b,dur){
+ if(!b)return;curBox=b;userCam=false;
+ const t=fitT(b);
+ svg.interrupt();
+ if(reduce||!dur)svg.call(zoom.transform,t);
+ else svg.transition().duration(dur).ease(d3.easeCubicInOut).call(zoom.transform,t);
+}
+const paintLands=()=>{if(trip)$('lands').querySelectorAll('path').forEach(p=>p.classList.toggle('on',trip.cs.has(p.dataset.c)))};
+Promise.all([
+ import('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json/+esm'),
+ import('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm')
+]).then(([w,tj])=>{
+ const topo=w.default;
+ const fs=tj.feature(topo,topo.objects.countries).features.filter(f=>d3.geoDistance(d3.geoCentroid(f),[78,36])<2);
+ $('lands').innerHTML=fs.map(f=>{const d=path(f);return d?'<path class="cty" data-c="'+esc(f.id)+'" d="'+d+'"/>':''}).join('');
+ paintLands();
+ $('msg').hidden=true;
+}).catch(()=>{$('msg').textContent='Coastlines could not load; the route is still shown.'});
+
+// Overlay: routes, places, vehicle
+const PLANE='M13 0C13-1 12-1.7 10-1.7H1.5L-5-10H-8l3.8 8.3H-9.5L-12-5h-2l1.4 5-1.4 5h2l2.5-3.3h5.3L-8 10h3l6.5-8.3H10C12 1.7 13 1 13 0z';
+const TRAIN='M-14-4.6H5C9.5-4.6 12.6-2.6 14 0 12.6 2.6 9.5 4.6 5 4.6H-14z';
+const CAR='M-10-5.5H5Q10-5.5 10.5 0Q10 5.5 5 5.5H-10Q-12 5.5-12 3.5V-3.5Q-12-5.5-10-5.5Z';
+let legEls=[],ndEls={},veh,vA,vR,vC;
+function buildOverlay(){
+ $('ov').innerHTML=
+  L.map(l=>'<g class="'+l.m+'"><path class="gc"/><path class="gh"/><path class="cs"/><path class="mn"/>'+(l.m==='rail'?'<path class="ti"/>':'')+'</g>').join('')+
+  trip.keys.map(k=>'<g class="nd" data-n="'+k+'"><title>'+esc(N[k].en)+'</title><circle class="hit" r="18"/><circle class="pulse" r="7"/><circle class="dot" r="4.5"/><text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>').join('')+
+  '<g id="veh"><path class="veh" id="vA" d="'+PLANE+'"/><path class="veh" id="vR" d="'+TRAIN+'"/><path class="veh" id="vC" d="'+CAR+'"/></g>';
+ legEls=[...$('ov').children].slice(0,L.length).map(g=>{const q=c=>g.querySelector('.'+c);return{gc:q('gc'),gh:q('gh'),cs:q('cs'),mn:q('mn'),ti:q('ti')}});
+ ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab')}});
+ veh=$('veh');vA=$('vA');vR=$('vR');vC=$('vC');
+}
+const sc=p=>[p[0]*T.k+T.x,p[1]*T.k+T.y];
+const dstr=pts=>pts.length<2?'':'M'+pts.map(p=>{const q=sc(p);return q[0].toFixed(1)+','+q[1].toFixed(1)}).join('L');
+function partial(l,f){
+ const tot=l.cl[l.cl.length-1],s=f*tot;let j=1;
+ while(j<l.cl.length-1&&l.cl[j]<s)j++;
+ const a=l.bp[j-1],b=l.bp[j],seg=l.cl[j]-l.cl[j-1]||1,u=Math.min(1,Math.max(0,(s-l.cl[j-1])/seg));
+ const at=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+ return{pts:l.bp.slice(0,j).concat([at]),at,ang:Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI};
+}
+const ease=d3.easeSinInOut;
+const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+const lbox=(p,x,y,w)=>p==='r'?[x+10,y-13,x+10+w,y+9]:p==='l'?[x-10-w,y-13,x-10,y+9]:p==='t'?[x-w/2,y-34,x+w/2,y-11]:[x-w/2,y+9,x+w/2,y+31];
+
+function draw(){
+ const s=stateAt(D),visited=new Set([L[0].f]);
+ let v=null;
+ L.forEach((l,i)=>{
+  const e=legEls[i],full=dstr(l.bp);
+  e.gc.setAttribute('d',full);e.gh.setAttribute('d',full);
+  let d='';
+  if((s.kind==='leg'&&i<s.i)||(s.kind==='place'&&i<=s.prev)){d=full;visited.add(l.t)}
+  else if(s.kind==='leg'&&i===s.i){v=partial(l,ease(s.p));d=dstr(v.pts);v.m=l.m}
+  e.cs.setAttribute('d',d);e.mn.setAttribute('d',d);if(e.ti)e.ti.setAttribute('d',d);
+ });
+ if(v){const q=sc(v.at);veh.setAttribute('transform','translate('+q[0].toFixed(1)+','+q[1].toFixed(1)+') rotate('+v.ang.toFixed(1)+')');veh.style.display='';vA.style.display=v.m==='air'?'':'none';vR.style.display=v.m==='rail'?'':'none';vC.style.display=v.m==='road'?'':'none'}
+ else veh.style.display='none';
+ // places and labels, placed greedily so they never overlap
+ const now=s.kind==='place'?s.node:null,ends=s.kind==='leg'?[L[s.i].f,L[s.i].t]:[];
+ const pos={},boxes=[];
+ trip.keys.forEach(k=>{const q=sc(N[k].xy);pos[k]=q;boxes.push([q[0]-6,q[1]-6,q[0]+6,q[1]+6])});
+ const pr=k=>k===now?4:ends.includes(k)?3:visited.has(k)?2:1;
+ [...trip.keys].sort((a,b)=>pr(b)-pr(a)).forEach(k=>{
+  const n=ndEls[k],[x,y]=pos[k],c=N[k];
+  const off=x<-60||y<-60||x>W+60||y>H+60;
+  n.g.style.display=off?'none':'';
+  if(off)return;
+  n.g.classList.toggle('now',k===now);
+  n.dot.setAttribute('class','dot'+(visited.has(k)?' v':''));
+  n.dot.setAttribute('r',k===now?6.5:4.5);
+  for(const el of[n.dot,n.pl,n.hit]){el.setAttribute('cx',x);el.setAttribute('cy',y)}
+  const w=c.hz.length*21+5+c.en.length*7.3;
+  let placed=null;
+  for(const p of c.p){
+   const b=lbox(p,x,y,w);
+   if(b[0]>2&&b[2]<W-2&&b[1]>2&&b[3]<H-2&&!boxes.some(o=>overlap(o,b))){placed=[p,b];break}
+  }
+  if(!placed&&pr(k)>=3)placed=[c.p[0],lbox(c.p[0],x,y,w)];
+  if(!placed){n.lab.style.display='none';return}
+  const[p,b]=placed;boxes.push(b);
+  n.lab.style.display='';
+  n.lab.setAttribute('text-anchor',p==='r'?'start':p==='l'?'end':'middle');
+  n.lab.setAttribute('x',p==='r'?x+10:p==='l'?x-10:x);
+  n.lab.setAttribute('y',p==='t'?y-14:p==='b'?y+27:y+6);
+ });
+ $('head').style.left=(D/DOM*100)+'%';
+ const day=Math.min(DOM-1,Math.floor(D));
+ $('read').textContent='Day '+(day+1)+' · '+fmt(day);
+ $('strip').setAttribute('aria-valuenow',D.toFixed(1));
+ $('strip').setAttribute('aria-valuetext','Day '+(day+1)+', '+fmt(day));
+}
+
+// Text helpers
+const ICON={
+ air:'<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>',
+ rail:'<svg viewBox="0 0 24 24"><path d="M12 2C8 2 4 2.5 4 6v9.5A3.5 3.5 0 0 0 7.5 19L6 20.5v.5h2.2l2-2h3.6l2 2H18v-.5L16.5 19a3.5 3.5 0 0 0 3.5-3.5V6c0-3.5-3.6-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10H6V6h5zm2 0V6h5v4zm3.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>',
+ road:'<svg viewBox="0 0 24 24"><path d="M18.9 6a1.5 1.5 0 0 0-1.4-1h-11a1.5 1.5 0 0 0-1.4 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11z"/></svg>',
+ bed:'<svg viewBox="0 0 24 24"><path d="M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z"/></svg>',
+ pin:'<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>'
+};
+const legName=l=>l.m==='air'?'Flight '+l.no:l.m==='rail'?(l.no?'Train '+l.no:'Train'):(l.no||'By road');
+const legTime=l=>l.dep&&l.arr?l.dep+'–'+l.arr+(l.arrD?' next day':''):l.dep?'Departs '+l.dep:'Time TBD';
+const arrived=l=>legName(l)+' from '+N[l.f].en+(l.arr?', '+l.arr:'');
+const nextTxt=(n,day)=>legName(n)+' to '+N[n.t].en+(n.day!==day?', '+fmt(n.day):'')+(n.dep?', departs '+n.dep:'');
+
+// Itinerary list
+let rows=[],rowEls=[];
+const list=$('list');
+function buildList(){
+ rows=[{t:'start',d:0}];
+ L.forEach((l,i)=>{rows.push({t:'leg',i,d:l.a0+(l.a1-l.a0)*.55});if(l.stay)rows.push({t:'stay',i,d:l.a1+.02})});
+ rows.push({t:'end',d:DMAX});
+ list.innerHTML=rows.map((r,j)=>{
+  let dt,ic,b,sm;
+  if(r.t==='start'){const l=L[0],c=N[l.f];dt=fmt(0);ic=ICON.pin;b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · start';sm=esc(legName(l)+' to '+N[l.t].en)}
+  else if(r.t==='end'){const l=L[L.length-1],c=N[l.t];dt=fmt(l.arrDay);ic=ICON.pin;b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · end';sm=esc(l.arr?'Arrives '+l.arr:'Arrival time not listed')}
+  else if(r.t==='leg'){const l=L[r.i];dt=fmt(l.day);ic=ICON[l.m];b=esc(legName(l)+' · '+N[l.f].en+' → '+N[l.t].en+(l.visit?' · '+l.trip:''));sm=esc(legTime(l)+(l.codes||l.st?' · '+(l.codes||l.st):''))}
+  else{const l=L[r.i],c=N[l.t],n=nightsOf(l);dt=fmt(l.arrDay);ic=ICON.bed;b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · '+plural(n,'night');sm=esc(l.stay.map(h=>h[1]).join(' · '))}
+  return '<li><button class="row" data-r="'+j+'"><span class="dt">'+dt+'</span>'+ic+'<span><b>'+b+'</b><small>'+sm+'</small></span></button></li>';
+ }).join('');
+ rowEls=[...list.querySelectorAll('.row')];
+ list.scrollTop=0;
+}
+function rowOf(s){
+ if(s.kind==='leg')return rows.findIndex(r=>r.t==='leg'&&r.i===s.i);
+ if(s.prev<0)return 0;
+ if(s.prev===L.length-1)return rows.length-1;
+ if(L[s.prev].stay)return rows.findIndex(r=>r.t==='stay'&&r.i===s.prev);
+ return rows.findIndex(r=>r.t==='leg'&&r.i===s.prev);
+}
+
+// Timeline strip
+let stayEls=[];
+function buildStrip(){
+ const segs=[];let t0=0;
+ L.forEach((l,i)=>{segs.push({k:'place',a:t0,b:l.a0,prev:i-1});segs.push({k:'leg',a:l.a0,b:l.a1,i});t0=l.a1});
+ $('segs').innerHTML=segs.map(s=>{
+  const st='left:'+(s.a/DOM*100)+'%;width:'+((s.b-s.a)/DOM*100)+'%';
+  if(s.k==='leg')return '<div class="sg leg'+(L[s.i].m!=='air'?' rl':'')+'" style="'+st+'"></div>';
+  const k=placeKind(s.prev);
+  if(k!=='stay'&&k!=='back'&&k!=='visit')return '';
+  const c=N[L[s.prev].t];
+  return '<div class="sg stay'+(k==='visit'?' vis':'')+'" data-p="'+s.prev+'" style="'+st+'" title="'+esc(c.en)+'"><span>'+esc(c.hz)+'</span></div>';
+ }).join('');
+ stayEls=[...document.querySelectorAll('.sg.stay')];
+ const stp=DOM<=12?2:DOM<=21?4:7;
+ $('ticks').innerHTML=d3.range(0,DOM+1).map(n=>'<span class="tk" style="left:'+(n/DOM*100)+'%"></span>').join('')+
+  d3.range(0,DOM-2,stp).map(n=>'<span class="tl'+(n?'':' first')+'" style="left:'+(n/DOM*100)+'%">'+fmt(n).slice(4)+'</span>').join('');
+ $('strip').setAttribute('aria-valuemax',DOM);
+}
+const fitStripLabels=()=>stayEls.forEach(e=>e.classList.toggle('sm',e.clientWidth<e.textContent.length*16+6));
+
+// Card
+function card(s){
+ let seal,kind,name,when,inf=[];
+ if(s.kind==='leg'){
+  const l=L[s.i];seal=l.m==='air'?'飞':l.m==='rail'?'铁':'车';
+  kind=legName(l)+(l.visit?' · '+l.trip:l.back?' · return':'');name=N[l.f].en+' → '+N[l.t].en;
+  when=fmt(l.day)+(l.dep&&l.arr?', '+l.dep+' → '+(l.arrD?fmt(l.arrDay)+', ':'')+l.arr:l.dep?', departs '+l.dep:' · time TBD');
+  if(l.codes)inf.push(['Airports',l.codes]);
+  if(l.st)inf.push(['Stations',l.st]);
+  inf.push(['Distance','≈'+l.km.toLocaleString('en-US')+' km in a straight line']);
+  if(l.arrD)inf.push(['Times','Overnight; local times']);
+  if(l.note)inf.push(['Note',l.note]);
+  (l.lx||[]).forEach(r=>inf.push(r));
+ }else{
+  const k=placeKind(s.prev);
+  if(k==='start'){
+   const n=L[0],c=N[n.f];seal=c.hz;kind='Start';name=c.en;when=fmtY(0);
+   inf=[['Next',nextTxt(n,0)]];
+  }else if(k==='end'){
+   const l=L[s.prev],c=N[l.t];seal=c.hz;kind='End';name=c.en;when=fmtY(l.arrDay);
+   inf=[['Arrived',arrived(l)],['Trip','Press play to watch it again']];
+  }else if(k==='stay'||k==='back'){
+   const l=L[s.prev],h=k==='stay'?l:L[l.home],c=N[h.t],n=L[s.prev+1],nt=nightsOf(h);
+   seal=c.hz;name=c.en;kind=plural(nt,'night');when=fmt(h.arrDay)+' – '+fmt(h.arrDay+nt);
+   let dd=h.arrDay;
+   h.stay.forEach(([hn,ht])=>{inf.push(['Hotel',ht+(h.stay.length>1?' · from '+fmt(dd).slice(4)+', '+plural(hn,'night'):'')]);dd+=hn});
+   (h.px||[]).forEach(r=>inf.push(r));
+   inf.push([k==='back'?'Back':'Arrived',arrived(l)],['Next',nextTxt(n,l.arrDay)]);
+  }else{
+   const l=L[s.prev],c=N[l.t],n=L[s.prev+1];seal=c.hz;name=c.en;
+   kind=k==='visit'?(l.trip==='day trip'?'Day trip':'Stop'):'Transfer';when=fmt(l.arrDay);
+   inf=[['Arrived',arrived(l)],['Next',nextTxt(n,l.arrDay)]];
+   (l.px||[]).forEach(r=>inf.push(r));
+  }
+ }
+ $('seal').textContent=seal;$('seal').classList.toggle('lg',seal.length>3);
+ $('cKind').textContent=kind;$('cName').textContent=name;$('cWhen').textContent=when;
+ $('cInfo').innerHTML=inf.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('');
+ $('card').scrollTop=0;
+}
+function target(s){
+ if(s.kind==='leg')return grow(bbox(L[s.i].bp),MIN);
+ const k=placeKind(s.prev);
+ if(k==='start'||k==='end')return trip.box;
+ if(k==='transfer')return null;
+ return nodeBox(s.node);
+}
+
+// Playback
+let key='',playing=false,hold=0,speed=1,last=0,autoT=0;
+function sync(dur,force){
+ const s=stateAt(D);
+ if(s.key===key&&!force)return;
+ key=s.key;card(s);
+ const ri=rowOf(s);
+ rowEls.forEach((r,j)=>r.classList.toggle('cur',j===ri));
+ stayEls.forEach(e=>e.classList.toggle('cur',s.kind==='place'&&+e.dataset.p===s.prev));
+ const re=rowEls[ri];
+ if(re&&list.scrollHeight>list.clientHeight+4){
+  const top=re.offsetTop;
+  if(top<list.scrollTop||top+re.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTo({top:top-list.clientHeight/3,behavior:reduce?'auto':'smooth'});
+ }
+ fly(target(s),dur);
+ if(playing){
+  if(s.kind==='leg')hold=(reduce?.2:.6)/speed;
+  else if(placeKind(s.prev)!=='transfer')hold=.7/speed;
+ }
+}
+const travelSec=l=>Math.min(3.8,1.5+l.km/4000);
+function step(dt){
+ if(hold>0){hold-=dt;return}
+ const s=stateAt(D);let rate,to;
+ if(s.kind==='leg'){const l=L[s.i];rate=(l.a1-l.a0)/travelSec(l);to=l.a1}
+ else{rate=2.5;to=s.prev<L.length-1?L[s.prev+1].a0:DMAX}
+ D=Math.min(to,D+rate*dt*speed);
+ if(D>=DMAX){D=DMAX;setPlay(false)}
+}
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000||0);last=now;
+ if(playing){step(dt);sync(1200);dirty=true}
+ if(dirty){dirty=false;draw()}
+ requestAnimationFrame(frame);
+}
+function setPlay(on){
+ playing=on;
+ $('playIc').setAttribute('d',on?'M7 5h4v14H7zM13 5h4v14h-4z':'M8 5v14l11-7z');
+ $('bPlay').setAttribute('aria-label',on?'Pause':'Play');
+}
+function seek(d,keepPlay){
+ D=Math.max(0,Math.min(DMAX,d));hold=0;
+ if(!keepPlay)setPlay(false);
+ dirty=true;sync(650);
+}
+let stops=[];
+function next(){const n=stops.find(x=>x>D+1e-3);seek(n??DMAX,playing)}
+function prev(){const p=[...stops].reverse().find(x=>x<D-1e-3);seek(p??0,playing)}
+
+// Tabs
+const td=new Date(),today=Date.UTC(td.getFullYear(),td.getMonth(),td.getDate());
+$('tabs').innerHTML=TR.map(t=>{
+ const end=t.T0+(t.days-1)*864e5,tag=today<t.T0?'Upcoming':today<=end?'Under way':plural(t.days,'day');
+ return '<a role="tab" href="#'+t.id+'" data-id="'+t.id+'" aria-selected="false"><b>'+esc(t.tab)+'</b><small>'+tag+'</small></a>';
+}).join('');
+
+function show(tr,o={}){
+ trip=tr;L=tr.L;T0=tr.T0;DOM=tr.days;DMAX=tr.DMAX;
+ document.querySelectorAll('#tabs a').forEach(a=>{
+  const on=a.dataset.id===tr.id;a.setAttribute('aria-selected',on);
+  if(on){const nav=$('tabs');if(a.offsetLeft<nav.scrollLeft||a.offsetLeft+a.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=a.offsetLeft-16}
+ });
+ $('ttl').textContent=tr.title;$('sub').textContent=tr.sub;
+ $('kF').textContent=tr.flights;$('kT').textContent=tr.trains;$('kN').textContent=tr.nights;
+ $('km').textContent='≈'+(Math.round(tr.km/100)*100).toLocaleString('en-US')+' km';
+ stops=[0,...L.filter(l=>l.stay||l.visit||l.back).map(l=>l.a1+.02),DMAX].sort((a,b)=>a-b);
+ buildOverlay();buildList();buildStrip();fitStripLabels();paintLands();
+ clearTimeout(autoT);svg.interrupt();
+ key='';hold=0;D=0;setPlay(false);
+ sync(0,true);
+ if(o.D>0){seek(o.D);if(o.playing&&!reduce)setPlay(true)}
+ else if(!reduce)autoT=setTimeout(()=>{if(trip===tr&&!playing&&D===0&&!userCam)setPlay(true)},1300);
+ dirty=true;
+}
+
+$('bPlay').onclick=()=>{clearTimeout(autoT);if(!playing&&D>=DMAX-1e-6)seek(0,true);setPlay(!playing);if(playing)sync(1200,true)};
+$('bRe').onclick=()=>{seek(0,true);fly(trip.box,800)};
+$('bNext').onclick=next;$('bPrev').onclick=prev;
+$('bSpd').onclick=()=>{speed=speed===1?2:speed===2?4:1;$('bSpd').textContent=speed+'×'};
+$('bFit').onclick=()=>{fly(trip.box,900);userCam=true};
+list.addEventListener('click',e=>{const b=e.target.closest('.row');if(b){clearTimeout(autoT);seek(rows[+b.dataset.r].d)}});
+$('ov').addEventListener('click',e=>{
+ const g=e.target.closest('.nd');if(!g)return;
+ const k=g.dataset.n,ts=L.filter(l=>l.t===k).map(l=>l.a1+.002);
+ if(L[0].f===k)ts.unshift(0);
+ clearTimeout(autoT);seek(ts.find(x=>x>D+1e-3)??ts[0]);
+});
+const strip=$('strip');let drag=false;
+const scrub=e=>{const r=strip.getBoundingClientRect();clearTimeout(autoT);seek((e.clientX-r.left)/r.width*DOM)};
+strip.addEventListener('pointerdown',e=>{drag=true;strip.setPointerCapture(e.pointerId);scrub(e)});
+strip.addEventListener('pointermove',e=>{if(drag)scrub(e)});
+strip.addEventListener('pointerup',()=>drag=false);
+strip.addEventListener('pointercancel',()=>drag=false);
+strip.addEventListener('keydown',e=>{
+ if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();seek(D+1)}
+ else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();seek(D-1)}
+ else if(e.key==='Home'){e.preventDefault();seek(0)}
+ else if(e.key==='End'){e.preventDefault();seek(DMAX)}
+});
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('input,textarea,select,#strip,a,button'))return;
+ if(e.key===' '){e.preventDefault();$('bPlay').click()}
+ else if(e.key==='ArrowRight')next();
+ else if(e.key==='ArrowLeft')prev();
+});
+
+// Size
+function resize(){
+ W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;
+ svg.interrupt();svg.call(zoom.transform,userCam?T:fitT(curBox));
+ fitStripLabels();
+ dirty=true;
+}
+const ro=new ResizeObserver(resize);ro.observe(mapEl);ro.observe(strip);
+
+// Start: the trip in the address, else the one open before a refresh, else the first
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({trip:trip?.id,D,playing}));
+const byId=id=>TR.find(t=>t.id===id);
+function start(d){
+ const tr=byId(location.hash.slice(1))||byId(d?.trip)||TR[0];
+ W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;
+ show(tr,tr.id===d?.trip?{D:d.D,playing:d.playing}:{});
+ addEventListener('hashchange',()=>{const t=byId(location.hash.slice(1));if(t&&t!==trip)show(t)});
+ requestAnimationFrame(frame);
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>

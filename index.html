@@ -492,7 +492,8 @@ const placeKind=i=>i<0?'start':i===L.length-1?'end':L[i].stay?'stay':L[i].back&&
 // Map
 const svg=d3.select('#svg'),gGeo=d3.select('#geo'),mapEl=$('map');
 let T=d3.zoomIdentity,W=mapEl.clientWidth||600,H=mapEl.clientHeight||400,userCam=false,dirty=true,curBox=[[0,0],[1000,1000]];
-const zoom=d3.zoom().scaleExtent([.2,120]).extent(()=>[[0,0],[W,H]]).on('zoom',e=>{T=e.transform;gGeo.attr('transform',T);if(e.sourceEvent)userCam=true;dirty=true});
+let lastMove=0,settleT=0,fresh=false; // when the camera last moved: labels get their best layout once it has settled
+const zoom=d3.zoom().scaleExtent([.2,120]).extent(()=>[[0,0],[W,H]]).on('zoom',e=>{T=e.transform;gGeo.attr('transform',T);if(e.sourceEvent)userCam=true;dirty=true;lastMove=performance.now()});
 svg.call(zoom);
 const path=d3.geoPath(proj);
 $('grat').setAttribute('d',path(d3.geoGraticule().step([10,10])()));
@@ -569,12 +570,14 @@ let keyBox=null;
 // Chinese + English label beside it, then close by with a pointer line (nearest spots first);
 // the same on two lines (Chinese above English, much narrower), beside the dot or close by;
 // the English name alone, beside the dot or close by; and only then labels further away.
+// Returns {head, more}: head holds the first two kinds (all most cities need); more() builds the whole list.
 function labelCands(c,x,y,hw,hh,noFull,open){
- const cf=LK>1?13:12,zc=LK>1?17:15,g=Array.from({length:11},()=>[]),NEAR=70; // groups, in order of preference
- [{cmp:0,w:(c.hz.length*21+c.en.length*7.3)*LK+5,ht:22*LK,base:19*LK,adj:0,far:10,far2:10},
+ const cf=LK>1?13:12,zc=LK>1?17:15,NEAR=70,g=Array.from({length:10},()=>[]); // groups, in order of preference
+ const vs=[{cmp:0,w:(c.hz.length*21+c.en.length*7.3)*LK+5,ht:22*LK,base:19*LK,adj:0},
   {cmp:1,w:c.hz.length*zc+4+c.en.length*cf*.58+2,ht:zc*1.2,base:zc*.95,adj:1,far:2,far2:7},
   {cmp:3,w:Math.max(c.hz.length*zc,c.en.length*cf*.58)+2,ht:zc*.95+cf*1.55,base:zc*.95,lh:cf*1.25,adj:3,far:4,far2:8},
-  {cmp:2,w:c.en.length*cf*.58+2,ht:cf*1.3,base:cf,adj:5,far:6,far2:9}].forEach(v=>{
+  {cmp:2,w:c.en.length*cf*.58+2,ht:cf*1.3,base:cf,adj:5,far:6,far2:9}];
+ for(const v of vs){
   const cy=y-(v.cmp?1:2*LK);
   for(const p of [...c.p,'tr','br','tl','bl']){
    let x0,y0,an='start';
@@ -584,22 +587,30 @@ function labelCands(c,x,y,hw,hh,noFull,open){
     x0=x-v.w/2;y0=p==='t'?y-hh-3-v.ht:y+hh+3;an='middle';
     const lim=v.w/2-10;x0+=x0<2?Math.min(lim,2-x0):x0+v.w>W-2?Math.max(-lim,W-2-x0-v.w):0;
    }else{const R=p[1]==='r';x0=R?x+hw+3:x-hw-3-v.w;y0=p[0]==='t'?y-hh-3-v.ht:y+hh+3;an=R?'start':'end'}
-   if(!(noFull&&!v.cmp))g[v.adj].push({key:v.cmp+p,v,b:[x0,y0,x0+v.w,y0+v.ht],an});
+   if(!(noFull&&!v.cmp))g[v.adj].push({key:v.cmp+p,v,b:[x0,y0,x0+v.w,y0+v.ht],an,tier:v.adj});
   }
+ }
+ const head=[...g[0],...g[1]];let all=null;
+ const more=()=>{
+  if(all)return all;
   // spots further out: in rows beside the dot and in columns above and below it, nearest first
-  const far=[];
-  for(const d of [8,20,34,50,68,90,115]){
-   for(let r=-3;r<=3;r++){const y0=y-v.ht/2+r*(v.ht+3);far.push([x+hw+d,y0,'e'+d+r],[x-hw-d-v.w,y0,'w'+d+r])}
-   for(const f of [-1,-.5,0,.5,1]){const x0=x-v.w/2+f*v.w*.75;far.push([x0,y-hh-d-v.ht,'n'+d+f],[x0,y+hh+d,'s'+d+f])}
+  for(const v of vs.slice(1)){
+   const far=[];
+   for(const d of [8,20,34,50,68,90,115]){
+    for(let r=-3;r<=3;r++){const y0=y-v.ht/2+r*(v.ht+3);far.push([x+hw+d,y0,'e'+d+r],[x-hw-d-v.w,y0,'w'+d+r])}
+    for(const f of [-1,-.5,0,.5,1]){const x0=x-v.w/2+f*v.w*.75;far.push([x0,y-hh-d-v.ht,'n'+d+f],[x0,y+hh+d,'s'+d+f])}
+   }
+   far.filter(([x0,y0])=>x0>=2&&x0+v.w<=W-2&&y0>=2&&y0+v.ht<=H-2) // only spots inside the map
+    .map(([x0,y0,k])=>{const b=[x0,y0,x0+v.w,y0+v.ht],gap=Math.hypot(Math.max(b[0]-x,0,x-b[2]),Math.max(b[1]-y,0,y-b[3]));return{key:v.cmp+k,v,b,an:'middle',ldr:1,gap}})
+    .sort((a,b)=>a.gap-b.gap).forEach(q=>{
+     // a city in an edge cluster keeps its pointer label on the open side, not across the map
+     const mid=(q.b[0]+q.b[2])/2,across=open==='r'?mid<x-10:open==='l'?mid>x+10:false;
+     g[q.tier=across?9:q.gap<=NEAR?v.far:v.far2].push(q);
+    });
   }
-  far.map(([x0,y0,k])=>{const b=[x0,y0,x0+v.w,y0+v.ht],gap=Math.hypot(Math.max(b[0]-x,0,x-b[2]),Math.max(b[1]-y,0,y-b[3]));return{key:v.cmp+k,v,b,an:'middle',ldr:1,gap}})
-   .sort((a,b)=>a.gap-b.gap).forEach(q=>{
-    // a city in an edge cluster keeps its pointer label on the open side, not across the map
-    const mid=(q.b[0]+q.b[2])/2,across=open==='r'?mid<x-10:open==='l'?mid>x+10:false;
-    g[across?10:q.gap<=NEAR?v.far:v.far2].push(q);
-   });
- });
- return g.flatMap((t,i)=>t.map(q=>(q.tier=i,q)));
+  return all=g.flatMap((t,i)=>t.map(q=>(q.tier=i,q)));
+ };
+ return{head,more};
 }
 const half=n=>n.sl?[12,n.slt.length>1?21:12]:[6,6];
 
@@ -628,14 +639,13 @@ function draw(){
  // how much a label box would crowd other cities: cities in busy areas count for more
  const crowd=(k,b)=>{const m=30*LK;let c=0;for(const o of trip.keys)if(o!==k){const[ox,oy]=pos[o];if(ox>b[0]-m&&ox<b[2]+m&&oy>b[1]-m&&oy<b[3]+m)c+=1+dens[o]}return c};
  const inside=b=>b[0]>=2&&b[2]<=W-2&&b[1]>=2&&b[3]<=H-2;
- // free spots beside each dot before any label is placed: the cities with the least room are labelled first
- const room={};
- trip.keys.forEach(k=>{const[x,y]=pos[k],[hw,hh]=half(ndEls[k]);room[k]=labelCands(N[k],x,y,hw,hh,true).filter(q=>q.tier===1&&inside(q.b)&&!boxes.some(o=>overlap(o,q.b))).length});
- [...trip.keys].sort((a,b)=>pr(b)-pr(a)||(LK>1?room[a]-room[b]:0)||dens[b]-dens[a]).forEach(k=>{
-  const n=ndEls[k],[x,y]=pos[k],c=N[k];
+ const ed=edges(trip),tight=ed.r.size||ed.l.size,lists={},room={},shown=[];
+ for(const k of trip.keys){
+  const n=ndEls[k],[x,y]=pos[k];
   const off=x<-60||y<-60||x>W+60||y>H+60;
   n.g.style.display=off?'none':'';
-  if(off)return;
+  if(off)continue;
+  shown.push(k);
   n.g.classList.toggle('now',k===now);
   n.dot.setAttribute('class','dot'+(visited.has(k)?' v':''));
   n.dot.setAttribute('r',k===now?6.5:4.5);
@@ -647,20 +657,64 @@ function draw(){
   }
   // on a phone, crowded cities (3+ others close by) start from the smaller label, to leave room;
   // on a trip with an edge cluster, so do crowded start and end cities (their seal still marks them)
-  const e=edges(trip),open=LK>1?(e.r.has(k)?'r':e.l.has(k)?'l':''):'',tight=e.r.size||e.l.size;
-  const list=labelCands(c,x,y,hw,hh,LK>1&&(pr(k)<3?dens[k]>=3:tight&&dens[k]>=5),open);
-  const free=q=>inside(q.b)&&!boxes.some(o=>overlap(o,q.b));
-  let pick=list.find(free);
-  if(pick&&!pick.ldr){ // beside the dot: take the free side that crowds the fewest other cities
-   let bc=crowd(k,pick.b);
-   for(let i=list.indexOf(pick)+1;bc&&i<list.length&&list[i].tier===pick.tier;i++){const q=list[i];if(free(q)){const cq=crowd(k,q.b);if(cq<bc){pick=q;bc=cq}}}
+  const open=LK>1?(ed.r.has(k)?'r':ed.l.has(k)?'l':''):'';
+  lists[k]=labelCands(N[k],x,y,hw,hh,LK>1&&(pr(k)<3?dens[k]>=3:tight&&dens[k]>=5),open);
+  // free spots beside the dot before any label is placed
+  room[k]=lists[k].head.filter(q=>q.tier===1&&inside(q.b)&&!boxes.some(o=>overlap(o,q.b))).length;
+ }
+ // one labelling pass in the given order: where each label goes, and a score (lower is better).
+ // A label without its Chinese name costs a lot, a pointer line over 65px even more, then any long pointer.
+ const sticky=!fresh;fresh=false;
+ const layout=order=>{
+  const bx=boxes.slice(),res={},bad=[];let score=0;
+  for(const k of order){
+   const L=lists[k],free=q=>inside(q.b)&&!bx.some(o=>overlap(o,q.b));
+   let list=L.head,pick=list.find(free);
+   if(!pick){list=L.more();pick=list.find(free)}
+   if(pick&&!pick.ldr){ // beside the dot: take the free side that crowds the fewest other cities
+    let bc=crowd(k,pick.b);
+    for(let i=list.indexOf(pick)+1;bc&&i<list.length&&list[i].tier===pick.tier;i++){const q=list[i];if(free(q)){const cq=crowd(k,q.b);if(cq<bc){pick=q;bc=cq}}}
+   }
+   const lk=sticky&&ndEls[k].lk,last=lk&&list.find(q=>q.key===lk); // (a spot outside list is never better than pick)
+   // keep a label where it was, so it doesn't jump around
+   if(last&&pick&&last.tier<=pick.tier&&free(last)&&(last.ldr?last.gap<=pick.gap+6:crowd(k,last.b)<=crowd(k,pick.b)))pick=last;
+   if(!pick&&pr(k)>=3)pick=list.filter(q=>!q.ldr&&!q.v.cmp&&inside(q.b)).map(q=>({q,h:bx.filter(o=>overlap(o,q.b)).length})).sort((a,b)=>a.h-b.h)[0]?.q||list[0];
+   res[k]=pick||null;
+   if(!pick){score+=1e5;bad.push(k);continue}
+   bx.push(pick.b);
+   const g=pick.ldr?pick.gap:0;
+   score+=(pick.v.cmp===2?1000:0)+g+3*Math.max(0,g-45)+25*Math.max(0,g-65);
+   if(pick.v.cmp===2||g>70)bad.push(k);
   }
-  const last=n.lk&&list.find(q=>q.key===n.lk);
-  // keep a label where it was, so it doesn't jump around
-  if(last&&pick&&last.tier<=pick.tier&&free(last)&&(last.ldr?last.gap<=pick.gap+6:crowd(k,last.b)<=crowd(k,pick.b)))pick=last;
-  if(!pick&&pr(k)>=3)pick=list.filter(q=>!q.ldr&&!q.v.cmp&&inside(q.b)).map(q=>({q,h:boxes.filter(o=>overlap(o,q.b)).length})).sort((a,b)=>a.h-b.h)[0]?.q||list[0];
-  if(!pick){n.lab.style.display='none';n.ldr.style.display='none';n.lk=null;return}
-  n.lk=pick.key;boxes.push(pick.b);
+  return{res,score,bad};
+ };
+ // labelling order: the most important cities first, then those with the least room, then the most crowded;
+ // cities in `up` (ones that came off worst in an earlier try) move ahead of the rest
+ const bases=[[...shown].sort((a,b)=>pr(b)-pr(a)||(LK>1?room[a]-room[b]:0)||dens[b]-dens[a]),
+  [...shown].sort((a,b)=>pr(b)-pr(a)||dens[b]-dens[a])];
+ const ordered=(bi,up)=>{const o=bases[bi];return[...o.filter(k=>pr(k)>=3),...o.filter(k=>pr(k)<3&&up.has(k)),...o.filter(k=>pr(k)<3&&!up.has(k))]};
+ // the order that won last time is kept for the trip, so labels stay put from frame to frame;
+ // the first layout after the camera settles starts afresh, not from where labels sat while it moved
+ const memo=sticky&&trip.lay?trip.lay:{bi:0,up:new Set(),score:Infinity};
+ let best=layout(ordered(memo.bi,memo.up)),win={bi:memo.bi,up:memo.up};
+ // while the camera moves, one quick pass is enough (the full try follows once it has settled)
+ const settled=performance.now()-lastMove>150;
+ if(!settled&&best.bad.length){clearTimeout(settleT);settleT=setTimeout(()=>{fresh=true;dirty=true},170)}
+ // in a crowded view, try again with the cities that came off worst labelled earlier, and keep the best
+ // (again only when starting afresh, or when the kept order now does worse than it did)
+ if(settled&&best.bad.length&&(memo.score===Infinity||best.score>memo.score+1))for(const bi of [0,1]){
+  let cur=bi===memo.bi?best:layout(ordered(bi,new Set())),up=new Set(bi===memo.bi?memo.up:[]);
+  if(cur.score<best.score){best=cur;win={bi,up}}
+  for(let t=0;t<4&&cur.bad.length;t++){
+   up=new Set([...up,...cur.bad]);cur=layout(ordered(bi,up));
+   if(cur.score<best.score){best=cur;win={bi,up}}
+  }
+ }
+ trip.lay={...win,score:best.score};
+ for(const k of shown){
+  const n=ndEls[k],[x,y]=pos[k],[hw,hh]=half(n),pick=best.res[k];
+  if(!pick){n.lab.style.display='none';n.ldr.style.display='none';n.lk=null;continue}
+  n.lk=pick.key;
   const{v,b,an}=pick;
   const tx=an==='start'?b[0]:an==='end'?b[2]:(b[0]+b[2])/2;
   n.lab.style.display='';n.lab.classList.toggle('cmp',v.cmp===1||v.cmp===3);n.lab.classList.toggle('eno',v.cmp===2);
@@ -675,7 +729,7 @@ function draw(){
    n.ldl.forEach(l=>{l.setAttribute('x1',x+(px-x)/dd*(hw+2));l.setAttribute('y1',y+(py-y)/dd*(hh+2));l.setAttribute('x2',x+(px-x)*ex);l.setAttribute('y2',y+(py-y)*ex)});
    n.ldr.style.display='';
   }else n.ldr.style.display='none';
- });
+ }
  $('head').style.left=(D/DOM*100)+'%';
  const day=Math.min(DOM-1,Math.floor(D));
  $('read').textContent='Day '+(day+1)+' · '+fmt(day);

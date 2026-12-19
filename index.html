@@ -78,6 +78,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0;
 .lab .hz{font:21px 'Ma Shan Zheng','Noto Serif SC',serif}
 .lab .en{font:500 13px Inter,system-ui,sans-serif}
 .nd.now .lab .en{font-weight:600}
+.lab.cmp .hz{display:none}
+.lab.cmp .en{font-size:12px}
+.ldr{stroke:var(--ink);stroke-opacity:.7;stroke-width:1;pointer-events:none}
 .nd.se .dot{display:none}
 .sl{fill:var(--red);stroke:var(--halo);stroke-width:2}
 .slt{font:18px 'Ma Shan Zheng','Noto Serif SC',serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
@@ -162,6 +165,7 @@ aside h2{font-size:20px;margin:16px 0 6px}
  .btns .pri svg{width:24px;height:24px}
  #strip{margin:0 12px}
  .lab{stroke-width:5px}
+ .lab.cmp .en{font-size:13px}
  .lab .hz{font-size:26px}
  .lab .en{font-size:16px}
  #ticks{margin:2px 12px 6px;height:22px;font-size:12px}
@@ -526,11 +530,11 @@ function buildOverlay(){
    const g=(k===trip.sKey?'起':'')+(k===trip.eKey?'终':''),ttl=(g==='起'?'Start: ':g==='终'?'End: ':g?'Start and end: ':'')+N[k].en;
    return '<g class="nd'+(g?' se':'')+'" data-n="'+k+'"><title>'+esc(ttl)+'</title><circle class="hit" r="'+(g?24:18)+'"/><circle class="pulse" r="'+(g?13:7)+'"/><circle class="dot" r="4.5"/>'+
     (g?'<rect class="sl" rx="4" width="24"/>'+[...g].map(ch=>'<text class="slt">'+ch+'</text>').join(''):'')+
-    '<text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>';
+    '<line class="ldr"/><text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>';
   }).join('')+
   '<g id="veh"><path class="veh" id="vA" d="'+PLANE+'"/><path class="veh" id="vR" d="'+TRAIN+'"/><path class="veh" id="vC" d="'+CAR+'"/></g>';
  legEls=[...$('ov').children].slice(0,L.length).map(g=>{const q=c=>g.querySelector('.'+c);return{gc:q('gc'),gh:q('gh'),cs:q('cs'),mn:q('mn'),ti:q('ti')}});
- ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab'),sl:g.querySelector('.sl'),slt:[...g.querySelectorAll('.slt')]}});
+ ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab'),en:g.querySelector('.lab .en'),ldr:g.querySelector('.ldr'),sl:g.querySelector('.sl'),slt:[...g.querySelectorAll('.slt')]}});
  veh=$('veh');vA=$('vA');vR=$('vR');vC=$('vC');
 }
 const sc=p=>[p[0]*T.k+T.x,p[1]*T.k+T.y];
@@ -546,7 +550,33 @@ const ease=d3.easeSinInOut;
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 // label size: 1 on larger screens, bigger on phones (matches the CSS for .lab)
 const phone=matchMedia('(max-width:520px)');let LK=phone.matches?1.24:1;
-const lbox=(p,x,y,w,hw,hh,k=LK)=>p==='r'?[x+hw+4,y-13*k,x+hw+4+w,y+9*k]:p==='l'?[x-hw-4-w,y-13*k,x-hw-4,y+9*k]:p==='t'?[x-w/2,y-hh-28*k,x+w/2,y-hh-5*k]:[x-w/2,y+hh+3,x+w/2,y+hh+3+22*k];
+let keyBox=null;
+// Label candidates around a city, best first: the full label beside the dot, then a shorter
+// English-only label beside it, then the short label set a little further away with a pointer
+// line (nearest spots first).
+function labelCands(c,x,y,hw,hh){
+ const cf=LK>1?13:12,tiers=[[],[],[],[]];
+ [{cmp:0,w:(c.hz.length*21+c.en.length*7.3)*LK+5,ht:22*LK,base:19*LK},{cmp:1,w:c.en.length*cf*.58+2,ht:cf*1.3,base:cf}].forEach(v=>{
+  const cy=y-(v.cmp?1:2*LK),adj=tiers[v.cmp],far=tiers[2+v.cmp];
+  for(const p of [...c.p,'tr','br','tl','bl']){
+   let x0,y0,an='start';
+   if(p==='r'){x0=x+hw+4;y0=cy-v.ht/2}
+   else if(p==='l'){x0=x-hw-4-v.w;y0=cy-v.ht/2;an='end'}
+   else if(p==='t'||p==='b'){
+    x0=x-v.w/2;y0=p==='t'?y-hh-3-v.ht:y+hh+3;an='middle';
+    const lim=v.w/2-10;x0+=x0<2?Math.min(lim,2-x0):x0+v.w>W-2?Math.max(-lim,W-2-x0-v.w):0;
+   }else{const R=p[1]==='r';x0=R?x+hw-1:x-hw+1-v.w;y0=p[0]==='t'?y-hh+1-v.ht:y+hh-1;an=R?'start':'end'}
+   adj.push({key:v.cmp+p,v,b:[x0,y0,x0+v.w,y0+v.ht],an});
+  }
+  // the label's nearest corner or edge sits d pixels from the dot, so it stays close
+  for(const d of [12,22,34,48,64,82,104])for(let j=0;j<16;j++){
+   const a=j*Math.PI/8,ca=Math.cos(a),sa=Math.sin(a),px=x+ca*(hw+d),py=y+sa*(hh+d);
+   const x0=ca>.35?px:ca<-.35?px-v.w:px-v.w/2,y0=sa>.35?py:sa<-.35?py-v.ht:py-v.ht/2;
+   far.push({key:v.cmp+'R'+d+'_'+j,v,b:[x0,y0,x0+v.w,y0+v.ht],an:'middle',ldr:1});
+  }
+ });
+ return [...tiers[0],...tiers[1],...tiers[3],...tiers[2]].map((q,i)=>(q.tier=q.ldr?2:q.v.cmp,q));
+}
 const half=n=>n.sl?[12,n.slt.length>1?21:12]:[6,6];
 
 function draw(){
@@ -566,8 +596,12 @@ function draw(){
  const now=s.kind==='place'?s.node:null,ends=s.kind==='leg'?[L[s.i].f,L[s.i].t]:[];
  const pos={},boxes=[];
  trip.keys.forEach(k=>{const q=sc(N[k].xy),[hw,hh]=half(ndEls[k]);pos[k]=q;boxes.push([q[0]-hw-2,q[1]-hh-2,q[0]+hw+2,q[1]+hh+2])});
+ if(!keyBox)measureKey();
+ if(keyBox)boxes.push(keyBox);
  const pr=k=>k===now?4:ends.includes(k)||ndEls[k].sl||N[k].big?3:visited.has(k)?2:1;
- [...trip.keys].sort((a,b)=>pr(b)-pr(a)).forEach(k=>{
+ const near=k=>trip.keys.filter(o=>o!==k&&Math.hypot(pos[o][0]-pos[k][0],pos[o][1]-pos[k][1])<70).length,dens={};
+ trip.keys.forEach(k=>dens[k]=near(k));
+ [...trip.keys].sort((a,b)=>pr(b)-pr(a)||dens[b]-dens[a]).forEach(k=>{
   const n=ndEls[k],[x,y]=pos[k],c=N[k];
   const off=x<-60||y<-60||x>W+60||y>H+60;
   n.g.style.display=off?'none':'';
@@ -581,26 +615,24 @@ function draw(){
    n.sl.setAttribute('x',x-12);n.sl.setAttribute('y',y-hh);n.sl.setAttribute('height',2*hh);
    n.slt.forEach((t,j)=>{t.setAttribute('x',x);t.setAttribute('y',n.slt.length>1?y+(j?10:-10):y)});
   }
-  const w=(c.hz.length*21+c.en.length*7.3)*LK+5;
-  const cands=[];
-  for(const p of c.p){
-   let b=lbox(p,x,y,w,hw,hh),dx=0;
-   if(p==='t'||p==='b'){
-    const lim=w/2-10;
-    dx=b[0]<2?Math.min(lim,2-b[0]):b[2]>W-2?Math.max(-lim,W-2-b[2]):0;
-    b=[b[0]+dx,b[1],b[2]+dx,b[3]];
-   }
-   if(b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2)continue;
-   cands.push({p,b,dx,hits:boxes.filter(o=>overlap(o,b)).length});
-  }
-  let placed=cands.find(q=>!q.hits);
-  if(!placed&&pr(k)>=3)placed=cands.slice().sort((a,b)=>a.hits-b.hits)[0]||{p:c.p[0],b:lbox(c.p[0],x,y,w,hw,hh),dx:0};
-  if(!placed){n.lab.style.display='none';return}
-  const{p,b,dx}=placed;boxes.push(b);
-  n.lab.style.display='';
-  n.lab.setAttribute('text-anchor',p==='r'?'start':p==='l'?'end':'middle');
-  n.lab.setAttribute('x',p==='r'?x+hw+4:p==='l'?x-hw-4:x+dx);
-  n.lab.setAttribute('y',p==='t'?y-hh-8*LK:p==='b'?y+hh+3+18*LK:y+6*LK);
+  const list=labelCands(c,x,y,hw,hh);
+  const inside=b=>b[0]>=2&&b[2]<=W-2&&b[1]>=2&&b[3]<=H-2,free=q=>inside(q.b)&&!boxes.some(o=>overlap(o,q.b));
+  let pick=list.find(free);
+  const last=n.lk&&list.find(q=>q.key===n.lk);
+  if(last&&pick&&last.tier<=pick.tier&&free(last))pick=last; // keep a label where it was, so it doesn't jump around
+  if(!pick&&pr(k)>=3)pick=list.filter(q=>!q.ldr&&!q.v.cmp&&inside(q.b)).map(q=>({q,h:boxes.filter(o=>overlap(o,q.b)).length})).sort((a,b)=>a.h-b.h)[0]?.q||list[0];
+  if(!pick){n.lab.style.display='none';n.ldr.style.display='none';n.lk=null;return}
+  n.lk=pick.key;boxes.push(pick.b);
+  const{v,b,an}=pick;
+  n.lab.style.display='';n.lab.classList.toggle('cmp',!!v.cmp);n.en.setAttribute('dx',v.cmp?0:5);
+  n.lab.setAttribute('text-anchor',an);
+  n.lab.setAttribute('x',an==='start'?b[0]:an==='end'?b[2]:(b[0]+b[2])/2);
+  n.lab.setAttribute('y',b[1]+v.base);
+  if(pick.ldr){
+   const px=Math.max(b[0],Math.min(x,b[2])),py=Math.max(b[1],Math.min(y,b[3])),dd=Math.hypot(px-x,py-y)||1;
+   n.ldr.setAttribute('x1',x+(px-x)/dd*(hw+1));n.ldr.setAttribute('y1',y+(py-y)/dd*(hh+1));
+   n.ldr.setAttribute('x2',px);n.ldr.setAttribute('y2',py);n.ldr.style.display='';
+  }else n.ldr.style.display='none';
  });
  $('head').style.left=(D/DOM*100)+'%';
  const day=Math.min(DOM-1,Math.floor(D));
@@ -832,8 +864,9 @@ document.addEventListener('keydown',e=>{
 });
 
 // Size
+function measureKey(){const k=$('key').getBoundingClientRect(),m=mapEl.getBoundingClientRect();keyBox=k.width?[k.left-m.left-4,k.top-m.top-4,k.right-m.left+4,k.bottom-m.top+4]:null}
 function resize(){
- W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;LK=phone.matches?1.24:1;
+ W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;LK=phone.matches?1.24:1;measureKey();
  svg.interrupt();svg.call(zoom.transform,userCam?T:fitT(curBox));
  fitStripLabels();buildTicks();
  dirty=true;

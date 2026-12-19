@@ -492,15 +492,26 @@ const placeKind=i=>i<0?'start':i===L.length-1?'end':L[i].stay?'stay':L[i].back&&
 // Map
 const svg=d3.select('#svg'),gGeo=d3.select('#geo'),mapEl=$('map');
 let T=d3.zoomIdentity,W=mapEl.clientWidth||600,H=mapEl.clientHeight||400,userCam=false,dirty=true,curBox=[[0,0],[1000,1000]];
-const zoom=d3.zoom().scaleExtent([.3,120]).extent(()=>[[0,0],[W,H]]).on('zoom',e=>{T=e.transform;gGeo.attr('transform',T);if(e.sourceEvent)userCam=true;dirty=true});
+const zoom=d3.zoom().scaleExtent([.2,120]).extent(()=>[[0,0],[W,H]]).on('zoom',e=>{T=e.transform;gGeo.attr('transform',T);if(e.sourceEvent)userCam=true;dirty=true});
 svg.call(zoom);
 const path=d3.geoPath(proj);
 $('grat').setAttribute('d',path(d3.geoGraticule().step([10,10])()));
+// clusters of 4+ cities right at the left or right edge of a trip (like Taiwan)
+function edges(tr){
+ if(!tr.edge){
+  const b=tr.box,dx=b[1][0]-b[0][0],side=f=>{const ks=tr.keys.filter(k=>f(N[k].xy[0]));return ks.length>=4?new Set(ks):new Set()};
+  tr.edge={r:side(x=>x>b[1][0]-dx*.06),l:side(x=>x<b[0][0]+dx*.06)};
+ }
+ return tr.edge;
+}
 function fitT(b){
  const pad=W<520?34:70,dx=Math.max(1e-3,b[1][0]-b[0][0]),dy=Math.max(1e-3,b[1][1]-b[0][1]);
- const k=Math.min(110,Math.max(.3,Math.min((W-2*pad)/dx,(H-2*pad)/dy)));
+ let pl=pad,pr=pad;
+ // on a phone, the whole-trip view leaves extra room beside an edge cluster, so its labels can sit close by
+ if(W<520&&trip&&b===trip.box){const e=edges(trip);if(e.r.size)pr+=70;if(e.l.size)pl+=70}
+ const k=Math.min(110,Math.max(.2,Math.min((W-pl-pr)/dx,(H-2*pad)/dy)));
  const cx=(b[0][0]+b[1][0])/2,cy=(b[0][1]+b[1][1])/2;
- return d3.zoomIdentity.translate(W/2-k*cx,H/2-k*cy).scale(k);
+ return d3.zoomIdentity.translate(pl+(W-pl-pr)/2-k*cx,H/2-k*cy).scale(k);
 }
 function fly(b,dur){
  if(!b)return;curBox=b;userCam=false;
@@ -557,7 +568,7 @@ let keyBox=null;
 // Label candidates around a city, best first: the full label beside the dot; a smaller
 // Chinese + English label beside it, then close by with a pointer line (nearest spots first);
 // the English name alone, beside the dot or close by; and only then labels further away.
-function labelCands(c,x,y,hw,hh,noFull){
+function labelCands(c,x,y,hw,hh,noFull,open){
  const cf=LK>1?13:12,zc=LK>1?17:15,g=[[],[],[],[],[],[],[],[]],NEAR=70; // groups, in order of preference
  [{cmp:0,w:(c.hz.length*21+c.en.length*7.3)*LK+5,ht:22*LK,base:19*LK,adj:0,far:7,far2:7},
   {cmp:1,w:c.hz.length*zc+4+c.en.length*cf*.58+2,ht:zc*1.2,base:zc*.95,adj:1,far:2,far2:5},
@@ -570,7 +581,7 @@ function labelCands(c,x,y,hw,hh,noFull){
    else if(p==='t'||p==='b'){
     x0=x-v.w/2;y0=p==='t'?y-hh-3-v.ht:y+hh+3;an='middle';
     const lim=v.w/2-10;x0+=x0<2?Math.min(lim,2-x0):x0+v.w>W-2?Math.max(-lim,W-2-x0-v.w):0;
-   }else{const R=p[1]==='r';x0=R?x+hw-1:x-hw+1-v.w;y0=p[0]==='t'?y-hh+1-v.ht:y+hh-1;an=R?'start':'end'}
+   }else{const R=p[1]==='r';x0=R?x+hw+3:x-hw-3-v.w;y0=p[0]==='t'?y-hh-3-v.ht:y+hh+3;an=R?'start':'end'}
    if(!(noFull&&!v.cmp))g[v.adj].push({key:v.cmp+p,v,b:[x0,y0,x0+v.w,y0+v.ht],an});
   }
   // spots further out: in rows beside the dot and in columns above and below it, nearest first
@@ -580,7 +591,11 @@ function labelCands(c,x,y,hw,hh,noFull){
    for(const f of [-1,-.5,0,.5,1]){const x0=x-v.w/2+f*v.w*.75;far.push([x0,y-hh-d-v.ht,'n'+d+f],[x0,y+hh+d,'s'+d+f])}
   }
   far.map(([x0,y0,k])=>{const b=[x0,y0,x0+v.w,y0+v.ht],gap=Math.hypot(Math.max(b[0]-x,0,x-b[2]),Math.max(b[1]-y,0,y-b[3]));return{key:v.cmp+k,v,b,an:'middle',ldr:1,gap}})
-   .sort((a,b)=>a.gap-b.gap).forEach(q=>g[q.gap<=NEAR?v.far:v.far2].push(q));
+   .sort((a,b)=>a.gap-b.gap).forEach(q=>{
+    // a city in an edge cluster keeps its pointer label on the open side, not across the map
+    const mid=(q.b[0]+q.b[2])/2,across=open==='r'?mid<x-10:open==='l'?mid>x+10:false;
+    g[across?7:q.gap<=NEAR?v.far:v.far2].push(q);
+   });
  });
  return g.flatMap((t,i)=>t.map(q=>(q.tier=i,q)));
 }
@@ -608,7 +623,13 @@ function draw(){
  const pr=k=>k===now?4:ends.includes(k)||ndEls[k].sl||N[k].big?3:visited.has(k)?2:1;
  const near=k=>trip.keys.filter(o=>o!==k&&Math.hypot(pos[o][0]-pos[k][0],pos[o][1]-pos[k][1])<70).length,dens={};
  trip.keys.forEach(k=>dens[k]=near(k));
- [...trip.keys].sort((a,b)=>pr(b)-pr(a)||dens[b]-dens[a]).forEach(k=>{
+ // how much a label box would crowd other cities: cities in busy areas count for more
+ const crowd=(k,b)=>{const m=30*LK;let c=0;for(const o of trip.keys)if(o!==k){const[ox,oy]=pos[o];if(ox>b[0]-m&&ox<b[2]+m&&oy>b[1]-m&&oy<b[3]+m)c+=1+dens[o]}return c};
+ const inside=b=>b[0]>=2&&b[2]<=W-2&&b[1]>=2&&b[3]<=H-2;
+ // free spots beside each dot before any label is placed: the cities with the least room are labelled first
+ const room={};
+ trip.keys.forEach(k=>{const[x,y]=pos[k],[hw,hh]=half(ndEls[k]);room[k]=labelCands(N[k],x,y,hw,hh,true).filter(q=>q.tier===1&&inside(q.b)&&!boxes.some(o=>overlap(o,q.b))).length});
+ [...trip.keys].sort((a,b)=>pr(b)-pr(a)||(LK>1?room[a]-room[b]:0)||dens[b]-dens[a]).forEach(k=>{
   const n=ndEls[k],[x,y]=pos[k],c=N[k];
   const off=x<-60||y<-60||x>W+60||y>H+60;
   n.g.style.display=off?'none':'';
@@ -623,11 +644,17 @@ function draw(){
    n.slt.forEach((t,j)=>{t.setAttribute('x',x);t.setAttribute('y',n.slt.length>1?y+(j?10:-10):y)});
   }
   // on a phone, crowded cities (3+ others close by) start from the smaller label, to leave room
-  const list=labelCands(c,x,y,hw,hh,LK>1&&pr(k)<3&&dens[k]>=3);
-  const inside=b=>b[0]>=2&&b[2]<=W-2&&b[1]>=2&&b[3]<=H-2,free=q=>inside(q.b)&&!boxes.some(o=>overlap(o,q.b));
+  const e=edges(trip),open=LK>1?(e.r.has(k)?'r':e.l.has(k)?'l':''):'';
+  const list=labelCands(c,x,y,hw,hh,LK>1&&pr(k)<3&&dens[k]>=3,open);
+  const free=q=>inside(q.b)&&!boxes.some(o=>overlap(o,q.b));
   let pick=list.find(free);
+  if(pick&&!pick.ldr){ // beside the dot: take the free side that crowds the fewest other cities
+   let bc=crowd(k,pick.b);
+   for(let i=list.indexOf(pick)+1;bc&&i<list.length&&list[i].tier===pick.tier;i++){const q=list[i];if(free(q)){const cq=crowd(k,q.b);if(cq<bc){pick=q;bc=cq}}}
+  }
   const last=n.lk&&list.find(q=>q.key===n.lk);
-  if(last&&pick&&last.tier<=pick.tier&&free(last))pick=last; // keep a label where it was, so it doesn't jump around
+  // keep a label where it was, so it doesn't jump around
+  if(last&&pick&&last.tier<=pick.tier&&free(last)&&(last.ldr?last.gap<=pick.gap+6:crowd(k,last.b)<=crowd(k,pick.b)))pick=last;
   if(!pick&&pr(k)>=3)pick=list.filter(q=>!q.ldr&&!q.v.cmp&&inside(q.b)).map(q=>({q,h:boxes.filter(o=>overlap(o,q.b)).length})).sort((a,b)=>a.h-b.h)[0]?.q||list[0];
   if(!pick){n.lab.style.display='none';n.ldr.style.display='none';n.lk=null;return}
   n.lk=pick.key;boxes.push(pick.b);

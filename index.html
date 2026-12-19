@@ -161,6 +161,9 @@ aside h2{font-size:20px;margin:16px 0 6px}
  .btns .pri{width:48px;height:48px}
  .btns .pri svg{width:24px;height:24px}
  #strip{margin:0 12px}
+ .lab{stroke-width:5px}
+ .lab .hz{font-size:26px}
+ .lab .en{font-size:16px}
  #ticks{margin:2px 12px 6px;height:22px;font-size:12px}
 }
 @media(max-width:340px){.btns button .lbl{display:none}}
@@ -540,7 +543,9 @@ function partial(l,f){
 }
 const ease=d3.easeSinInOut;
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-const lbox=(p,x,y,w,hw,hh)=>p==='r'?[x+hw+4,y-13,x+hw+4+w,y+9]:p==='l'?[x-hw-4-w,y-13,x-hw-4,y+9]:p==='t'?[x-w/2,y-hh-28,x+w/2,y-hh-5]:[x-w/2,y+hh+3,x+w/2,y+hh+25];
+// label size: 1 on larger screens, bigger on phones (matches the CSS for .lab)
+const phone=matchMedia('(max-width:520px)');let LK=phone.matches?1.24:1;
+const lbox=(p,x,y,w,hw,hh,k=LK)=>p==='r'?[x+hw+4,y-13*k,x+hw+4+w,y+9*k]:p==='l'?[x-hw-4-w,y-13*k,x-hw-4,y+9*k]:p==='t'?[x-w/2,y-hh-28*k,x+w/2,y-hh-5*k]:[x-w/2,y+hh+3,x+w/2,y+hh+3+22*k];
 const half=n=>n.sl?[12,n.slt.length>1?21:12]:[6,6];
 
 function draw(){
@@ -575,7 +580,7 @@ function draw(){
    n.sl.setAttribute('x',x-12);n.sl.setAttribute('y',y-hh);n.sl.setAttribute('height',2*hh);
    n.slt.forEach((t,j)=>{t.setAttribute('x',x);t.setAttribute('y',n.slt.length>1?y+(j?10:-10):y)});
   }
-  const w=c.hz.length*21+5+c.en.length*7.3;
+  const w=(c.hz.length*21+c.en.length*7.3)*LK+5;
   let placed=null;
   for(const p of c.p){
    const b=lbox(p,x,y,w,hw,hh);
@@ -587,7 +592,7 @@ function draw(){
   n.lab.style.display='';
   n.lab.setAttribute('text-anchor',p==='r'?'start':p==='l'?'end':'middle');
   n.lab.setAttribute('x',p==='r'?x+hw+4:p==='l'?x-hw-4:x);
-  n.lab.setAttribute('y',p==='t'?y-hh-8:p==='b'?y+hh+21:y+6);
+  n.lab.setAttribute('y',p==='t'?y-hh-8*LK:p==='b'?y+hh+3+18*LK:y+6*LK);
  });
  $('head').style.left=(D/DOM*100)+'%';
  const day=Math.min(DOM-1,Math.floor(D));
@@ -714,7 +719,7 @@ function target(s){
 }
 
 // Playback
-let key='',playing=false,hold=0,speed=1,last=0,autoT=0;
+let key='',playing=false,hold=0,speed=1,last=0;
 function sync(dur,force){
  const s=stateAt(D);
  if(s.key===key&&!force)return;
@@ -780,28 +785,27 @@ function show(tr,o={}){
  $('km').textContent='≈'+(Math.round(tr.km/100)*100).toLocaleString('en-US')+' km';
  stops=[0,...L.slice(0,-1).filter(l=>l.stay||l.visit||l.back).map(l=>l.a1+.02),DMAX].sort((a,b)=>a-b);
  buildOverlay();buildList();buildStrip();fitStripLabels();paintLands();
- clearTimeout(autoT);svg.interrupt();
+ svg.interrupt();
  key='';hold=0;D=0;setPlay(false);
  sync(0,true);
- if(o.D>0){seek(o.D);if(o.playing&&!reduce)setPlay(true)}
- else if(!reduce)autoT=setTimeout(()=>{if(trip===tr&&!playing&&D===0&&!userCam)setPlay(true)},1300);
+ if(o.D>0)seek(o.D);
  dirty=true;
 }
 
-$('bPlay').onclick=()=>{clearTimeout(autoT);if(!playing&&D>=DMAX-1e-6)seek(0,true);setPlay(!playing);if(playing)sync(1200,true)};
+$('bPlay').onclick=()=>{if(!playing&&D>=DMAX-1e-6)seek(0,true);setPlay(!playing);if(playing)sync(1200,true)};
 $('bRe').onclick=()=>{seek(0,true);fly(trip.box,800)};
 $('bNext').onclick=next;$('bPrev').onclick=prev;
 $('bSpd').onclick=()=>{speed=speed===1?2:speed===2?4:1;$('bSpd').textContent=speed+'×'};
 $('bFit').onclick=()=>{fly(trip.box,900);userCam=true};
-list.addEventListener('click',e=>{const b=e.target.closest('.row');if(b){clearTimeout(autoT);seek(rows[+b.dataset.r].d)}});
+list.addEventListener('click',e=>{const b=e.target.closest('.row');if(b){seek(rows[+b.dataset.r].d)}});
 $('ov').addEventListener('click',e=>{
  const g=e.target.closest('.nd');if(!g)return;
  const k=g.dataset.n,ts=L.filter(l=>l.t===k).map(l=>l.a1+.002);
  if(L[0].f===k)ts.unshift(0);
- clearTimeout(autoT);seek(ts.find(x=>x>D+1e-3)??ts[0]);
+ seek(ts.find(x=>x>D+1e-3)??ts[0]);
 });
 const strip=$('strip');let drag=false;
-const scrub=e=>{const r=strip.getBoundingClientRect();clearTimeout(autoT);seek((e.clientX-r.left)/r.width*DOM)};
+const scrub=e=>{const r=strip.getBoundingClientRect();seek((e.clientX-r.left)/r.width*DOM)};
 strip.addEventListener('pointerdown',e=>{drag=true;strip.setPointerCapture(e.pointerId);scrub(e)});
 strip.addEventListener('pointermove',e=>{if(drag)scrub(e)});
 strip.addEventListener('pointerup',()=>drag=false);
@@ -821,7 +825,7 @@ document.addEventListener('keydown',e=>{
 
 // Size
 function resize(){
- W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;
+ W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;LK=phone.matches?1.24:1;
  svg.interrupt();svg.call(zoom.transform,userCam?T:fitT(curBox));
  fitStripLabels();buildTicks();
  dirty=true;
@@ -830,12 +834,12 @@ const ro=new ResizeObserver(resize);ro.observe(mapEl);ro.observe(strip);
 
 // Start: the trip in the address, else the one open before a refresh, else the first
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({trip:trip?.id,D,playing}));
+hot?.snapshot?.(()=>({trip:trip?.id,D}));
 const byId=id=>TR.find(t=>t.id===id);
 function start(d){
  const tr=byId(location.hash.slice(1))||byId(d?.trip)||TR[0];
  W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;
- show(tr,tr.id===d?.trip?{D:d.D,playing:d.playing}:{});
+ show(tr,tr.id===d?.trip?{D:d.D}:{});
  addEventListener('hashchange',()=>{const t=byId(location.hash.slice(1));if(t&&t!==trip)show(t)});
  requestAnimationFrame(frame);
 }

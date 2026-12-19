@@ -567,12 +567,14 @@ const phone=matchMedia('(max-width:520px)');let LK=phone.matches?1.24:1;
 let keyBox=null;
 // Label candidates around a city, best first: the full label beside the dot; a smaller
 // Chinese + English label beside it, then close by with a pointer line (nearest spots first);
+// the same on two lines (Chinese above English, much narrower), beside the dot or close by;
 // the English name alone, beside the dot or close by; and only then labels further away.
 function labelCands(c,x,y,hw,hh,noFull,open){
- const cf=LK>1?13:12,zc=LK>1?17:15,g=[[],[],[],[],[],[],[],[]],NEAR=70; // groups, in order of preference
- [{cmp:0,w:(c.hz.length*21+c.en.length*7.3)*LK+5,ht:22*LK,base:19*LK,adj:0,far:7,far2:7},
-  {cmp:1,w:c.hz.length*zc+4+c.en.length*cf*.58+2,ht:zc*1.2,base:zc*.95,adj:1,far:2,far2:5},
-  {cmp:2,w:c.en.length*cf*.58+2,ht:cf*1.3,base:cf,adj:3,far:4,far2:6}].forEach(v=>{
+ const cf=LK>1?13:12,zc=LK>1?17:15,g=Array.from({length:11},()=>[]),NEAR=70; // groups, in order of preference
+ [{cmp:0,w:(c.hz.length*21+c.en.length*7.3)*LK+5,ht:22*LK,base:19*LK,adj:0,far:10,far2:10},
+  {cmp:1,w:c.hz.length*zc+4+c.en.length*cf*.58+2,ht:zc*1.2,base:zc*.95,adj:1,far:2,far2:7},
+  {cmp:3,w:Math.max(c.hz.length*zc,c.en.length*cf*.58)+2,ht:zc*.95+cf*1.55,base:zc*.95,lh:cf*1.25,adj:3,far:4,far2:8},
+  {cmp:2,w:c.en.length*cf*.58+2,ht:cf*1.3,base:cf,adj:5,far:6,far2:9}].forEach(v=>{
   const cy=y-(v.cmp?1:2*LK);
   for(const p of [...c.p,'tr','br','tl','bl']){
    let x0,y0,an='start';
@@ -594,7 +596,7 @@ function labelCands(c,x,y,hw,hh,noFull,open){
    .sort((a,b)=>a.gap-b.gap).forEach(q=>{
     // a city in an edge cluster keeps its pointer label on the open side, not across the map
     const mid=(q.b[0]+q.b[2])/2,across=open==='r'?mid<x-10:open==='l'?mid>x+10:false;
-    g[across?7:q.gap<=NEAR?v.far:v.far2].push(q);
+    g[across?10:q.gap<=NEAR?v.far:v.far2].push(q);
    });
  });
  return g.flatMap((t,i)=>t.map(q=>(q.tier=i,q)));
@@ -643,9 +645,10 @@ function draw(){
    n.sl.setAttribute('x',x-12);n.sl.setAttribute('y',y-hh);n.sl.setAttribute('height',2*hh);
    n.slt.forEach((t,j)=>{t.setAttribute('x',x);t.setAttribute('y',n.slt.length>1?y+(j?10:-10):y)});
   }
-  // on a phone, crowded cities (3+ others close by) start from the smaller label, to leave room
-  const e=edges(trip),open=LK>1?(e.r.has(k)?'r':e.l.has(k)?'l':''):'';
-  const list=labelCands(c,x,y,hw,hh,LK>1&&pr(k)<3&&dens[k]>=3,open);
+  // on a phone, crowded cities (3+ others close by) start from the smaller label, to leave room;
+  // on a trip with an edge cluster, so do crowded start and end cities (their seal still marks them)
+  const e=edges(trip),open=LK>1?(e.r.has(k)?'r':e.l.has(k)?'l':''):'',tight=e.r.size||e.l.size;
+  const list=labelCands(c,x,y,hw,hh,LK>1&&(pr(k)<3?dens[k]>=3:tight&&dens[k]>=5),open);
   const free=q=>inside(q.b)&&!boxes.some(o=>overlap(o,q.b));
   let pick=list.find(free);
   if(pick&&!pick.ldr){ // beside the dot: take the free side that crowds the fewest other cities
@@ -659,9 +662,12 @@ function draw(){
   if(!pick){n.lab.style.display='none';n.ldr.style.display='none';n.lk=null;return}
   n.lk=pick.key;boxes.push(pick.b);
   const{v,b,an}=pick;
-  n.lab.style.display='';n.lab.classList.toggle('cmp',v.cmp===1);n.lab.classList.toggle('eno',v.cmp===2);n.en.setAttribute('dx',v.cmp===2?0:v.cmp?4:5);
+  const tx=an==='start'?b[0]:an==='end'?b[2]:(b[0]+b[2])/2;
+  n.lab.style.display='';n.lab.classList.toggle('cmp',v.cmp===1||v.cmp===3);n.lab.classList.toggle('eno',v.cmp===2);
+  if(v.cmp===3){n.en.setAttribute('x',tx);n.en.setAttribute('dy',v.lh);n.en.setAttribute('dx',0)} // two lines
+  else{n.en.removeAttribute('x');n.en.removeAttribute('dy');n.en.setAttribute('dx',v.cmp===2?0:v.cmp?4:5)}
   n.lab.setAttribute('text-anchor',an);
-  n.lab.setAttribute('x',an==='start'?b[0]:an==='end'?b[2]:(b[0]+b[2])/2);
+  n.lab.setAttribute('x',tx);
   n.lab.setAttribute('y',b[1]+v.base);
   if(pick.ldr){
    const px=Math.max(b[0],Math.min(x,b[2])),py=Math.max(b[1],Math.min(y,b[3])),dd=Math.hypot(px-x,py-y)||1;

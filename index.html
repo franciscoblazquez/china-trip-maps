@@ -232,20 +232,21 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // Places (city centres or hotel districts); c = country code for shading the map
+// p = preferred label sides (right, left, top, bottom); big = label always shown, even on the overview
 const N={
  hkg:{en:'Hong Kong',hz:'香港',ll:[114.1716,22.2953],c:'344',p:'brlt'},
  ckg:{en:'Chongqing',hz:'重庆',ll:[106.55,29.56],c:'156',p:'rbtl'},
  ctu:{en:'Chengdu',hz:'成都',ll:[104.07,30.66],c:'156',p:'ltbr'},
  can:{en:'Guangzhou',hz:'广州',ll:[113.268,23.1335],c:'156',p:'ltrb'},
  szx:{en:'Shenzhen',hz:'深圳',ll:[114.0865,22.5435],c:'156',p:'rtlb'},
- sha:{en:'Shanghai',hz:'上海',ll:[121.47,31.235],c:'156',p:'rtbl'},
+ sha:{en:'Shanghai',hz:'上海',ll:[121.47,31.235],c:'156',p:'rtbl',big:1},
  pek:{en:'Beijing',hz:'北京',ll:[116.395,39.89],c:'156',p:'rtlb'},
  syx:{en:'Sanya',hz:'三亚',ll:[109.51,18.25],c:'156',p:'blrt'},
  hak:{en:'Haikou',hz:'海口',ll:[110.34,20.03],c:'156',p:'rltb'},
  tcg:{en:'Taicang',hz:'太仓',ll:[121.13,31.457],c:'156',p:'trlb'},
  suz:{en:'Suzhou',hz:'苏州',ll:[120.62,31.31],c:'156',p:'blrt'},
  nkg:{en:'Nanjing',hz:'南京',ll:[118.79,32.06],c:'156',p:'ltrb'},
- hgh:{en:'Hangzhou',hz:'杭州',ll:[120.17,30.26],c:'156',p:'lbrt'},
+ hgh:{en:'Hangzhou',hz:'杭州',ll:[120.17,30.26],c:'156',p:'lbrt',big:1},
  ngb:{en:'Ningbo',hz:'宁波',ll:[121.55,29.87],c:'156',p:'rbtl'},
  wux:{en:'Wuxi',hz:'无锡',ll:[120.3,31.57],c:'156',p:'tlrb'},
  fos:{en:'Foshan',hz:'佛山',ll:[113.12,23.02],c:'156',p:'lbtr'},
@@ -565,7 +566,7 @@ function draw(){
  const now=s.kind==='place'?s.node:null,ends=s.kind==='leg'?[L[s.i].f,L[s.i].t]:[];
  const pos={},boxes=[];
  trip.keys.forEach(k=>{const q=sc(N[k].xy),[hw,hh]=half(ndEls[k]);pos[k]=q;boxes.push([q[0]-hw-2,q[1]-hh-2,q[0]+hw+2,q[1]+hh+2])});
- const pr=k=>k===now?4:ends.includes(k)||ndEls[k].sl?3:visited.has(k)?2:1;
+ const pr=k=>k===now?4:ends.includes(k)||ndEls[k].sl||N[k].big?3:visited.has(k)?2:1;
  [...trip.keys].sort((a,b)=>pr(b)-pr(a)).forEach(k=>{
   const n=ndEls[k],[x,y]=pos[k],c=N[k];
   const off=x<-60||y<-60||x>W+60||y>H+60;
@@ -581,17 +582,24 @@ function draw(){
    n.slt.forEach((t,j)=>{t.setAttribute('x',x);t.setAttribute('y',n.slt.length>1?y+(j?10:-10):y)});
   }
   const w=(c.hz.length*21+c.en.length*7.3)*LK+5;
-  let placed=null;
+  const cands=[];
   for(const p of c.p){
-   const b=lbox(p,x,y,w,hw,hh);
-   if(b[0]>2&&b[2]<W-2&&b[1]>2&&b[3]<H-2&&!boxes.some(o=>overlap(o,b))){placed=[p,b];break}
+   let b=lbox(p,x,y,w,hw,hh),dx=0;
+   if(p==='t'||p==='b'){
+    const lim=w/2-10;
+    dx=b[0]<2?Math.min(lim,2-b[0]):b[2]>W-2?Math.max(-lim,W-2-b[2]):0;
+    b=[b[0]+dx,b[1],b[2]+dx,b[3]];
+   }
+   if(b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2)continue;
+   cands.push({p,b,dx,hits:boxes.filter(o=>overlap(o,b)).length});
   }
-  if(!placed&&pr(k)>=3)placed=[c.p[0],lbox(c.p[0],x,y,w,hw,hh)];
+  let placed=cands.find(q=>!q.hits);
+  if(!placed&&pr(k)>=3)placed=cands.slice().sort((a,b)=>a.hits-b.hits)[0]||{p:c.p[0],b:lbox(c.p[0],x,y,w,hw,hh),dx:0};
   if(!placed){n.lab.style.display='none';return}
-  const[p,b]=placed;boxes.push(b);
+  const{p,b,dx}=placed;boxes.push(b);
   n.lab.style.display='';
   n.lab.setAttribute('text-anchor',p==='r'?'start':p==='l'?'end':'middle');
-  n.lab.setAttribute('x',p==='r'?x+hw+4:p==='l'?x-hw-4:x);
+  n.lab.setAttribute('x',p==='r'?x+hw+4:p==='l'?x-hw-4:x+dx);
   n.lab.setAttribute('y',p==='t'?y-hh-8*LK:p==='b'?y+hh+3+18*LK:y+6*LK);
  });
  $('head').style.left=(D/DOM*100)+'%';

@@ -153,15 +153,17 @@ aside h2{font-size:20px;margin:16px 0 6px}
  .kpi dt{font-size:12px}
  .kpi dd{font-size:18px}
  #map{height:clamp(250px,calc(100svh - 385px),560px);min-height:0}
- #bar{padding:8px 12px 2px;gap:4px 8px}
+ #bar{padding:8px 12px 2px;gap:4px 6px}
  #read{order:-1;flex-basis:100%;font-size:17px}
- .btns{gap:6px}
- .btns button{min-width:42px;height:42px;padding:0 10px}
- .btns .pri{width:50px;height:50px}
- .btns button .lbl{display:none}
+ .btns{gap:4px}
+ .btns button{min-width:36px;height:42px;padding:0 8px;font-size:14px;gap:5px}
+ .btns svg{width:18px;height:18px}
+ .btns .pri{width:48px;height:48px}
+ .btns .pri svg{width:24px;height:24px}
  #strip{margin:0 12px}
  #ticks{margin:2px 12px 6px;height:22px;font-size:12px}
 }
+@media(max-width:340px){.btns button .lbl{display:none}}
 @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
 </style>
 </head>

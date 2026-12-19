@@ -80,7 +80,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0;
 .nd.now .lab .en{font-weight:600}
 .lab.cmp .hz{display:none}
 .lab.cmp .en{font-size:12px}
-.ldr{stroke:var(--ink);stroke-opacity:.7;stroke-width:1;pointer-events:none}
+.ldr{pointer-events:none;fill:none;stroke-linecap:round}
+.ldr .lh{stroke:var(--halo);stroke-width:4.5px}
+.ldr .lk{stroke:var(--ink);stroke-width:1.6px}
 .nd.se .dot{display:none}
 .sl{fill:var(--red);stroke:var(--halo);stroke-width:2}
 .slt{font:18px 'Ma Shan Zheng','Noto Serif SC',serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
@@ -530,11 +532,11 @@ function buildOverlay(){
    const g=(k===trip.sKey?'起':'')+(k===trip.eKey?'终':''),ttl=(g==='起'?'Start: ':g==='终'?'End: ':g?'Start and end: ':'')+N[k].en;
    return '<g class="nd'+(g?' se':'')+'" data-n="'+k+'"><title>'+esc(ttl)+'</title><circle class="hit" r="'+(g?24:18)+'"/><circle class="pulse" r="'+(g?13:7)+'"/><circle class="dot" r="4.5"/>'+
     (g?'<rect class="sl" rx="4" width="24"/>'+[...g].map(ch=>'<text class="slt">'+ch+'</text>').join(''):'')+
-    '<line class="ldr"/><text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>';
+    '<g class="ldr"><line class="lh"/><line class="lk"/></g><text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>';
   }).join('')+
   '<g id="veh"><path class="veh" id="vA" d="'+PLANE+'"/><path class="veh" id="vR" d="'+TRAIN+'"/><path class="veh" id="vC" d="'+CAR+'"/></g>';
  legEls=[...$('ov').children].slice(0,L.length).map(g=>{const q=c=>g.querySelector('.'+c);return{gc:q('gc'),gh:q('gh'),cs:q('cs'),mn:q('mn'),ti:q('ti')}});
- ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab'),en:g.querySelector('.lab .en'),ldr:g.querySelector('.ldr'),sl:g.querySelector('.sl'),slt:[...g.querySelectorAll('.slt')]}});
+ ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab'),en:g.querySelector('.lab .en'),ldr:g.querySelector('.ldr'),ldl:[...g.querySelectorAll('.ldr line')],sl:g.querySelector('.sl'),slt:[...g.querySelectorAll('.slt')]}});
  veh=$('veh');vA=$('vA');vR=$('vR');vC=$('vC');
 }
 const sc=p=>[p[0]*T.k+T.x,p[1]*T.k+T.y];
@@ -630,8 +632,9 @@ function draw(){
   n.lab.setAttribute('y',b[1]+v.base);
   if(pick.ldr){
    const px=Math.max(b[0],Math.min(x,b[2])),py=Math.max(b[1],Math.min(y,b[3])),dd=Math.hypot(px-x,py-y)||1;
-   n.ldr.setAttribute('x1',x+(px-x)/dd*(hw+1));n.ldr.setAttribute('y1',y+(py-y)/dd*(hh+1));
-   n.ldr.setAttribute('x2',px);n.ldr.setAttribute('y2',py);n.ldr.style.display='';
+   const ex=Math.max(0,dd-2)/dd; // stop just short of the label
+   n.ldl.forEach(l=>{l.setAttribute('x1',x+(px-x)/dd*(hw+2));l.setAttribute('y1',y+(py-y)/dd*(hh+2));l.setAttribute('x2',x+(px-x)*ex);l.setAttribute('y2',y+(py-y)*ex)});
+   n.ldr.style.display='';
   }else n.ldr.style.display='none';
  });
  $('head').style.left=(D/DOM*100)+'%';

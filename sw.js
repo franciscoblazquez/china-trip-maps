@@ -1,7 +1,7 @@
 // Offline support: the app's own files are fetched fresh when online and served
 // from the cache when offline; libraries, fonts and coastlines (fixed versions
 // on CDNs) are cached on first use.
-const V = 'trip-maps-v1';
+const V = 'trip-maps-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js',

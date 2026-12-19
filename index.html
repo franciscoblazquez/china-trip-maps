@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>China trip maps</title>
-<meta name="description" content="Animated, interactive route maps of seven trips through China, Hong Kong and Taiwan between 2024 and 2027, one tab per trip. Press play to watch each flight, train ride and day trip draw across the map, or click a stop, a city or a day on the timeline to see hotels, times and stations. Blue-and-white porcelain colours with vermilion routes and brush-lettered Chinese place names. A travel route animation, journey map and itinerary viewer.">
+<meta name="description" content="Animated, interactive route maps of seven trips through China, Hong Kong and Taiwan between 2024 and 2027, one tab per trip. Press play to watch each flight, train ride and day trip draw across the map, or click a stop, a city or a day on the timeline to see hotels, times and stations. Red seals mark where each trip starts (起) and ends (终). Blue-and-white porcelain colours with vermilion routes and brush-lettered Chinese place names. A travel route animation, journey map and itinerary viewer.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -78,6 +78,12 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0;
 .lab .hz{font:21px 'Ma Shan Zheng','Noto Serif SC',serif}
 .lab .en{font:500 13px Inter,system-ui,sans-serif}
 .nd.now .lab .en{font-weight:600}
+.nd.se .dot{display:none}
+.sl{fill:var(--red);stroke:var(--halo);stroke-width:2}
+.slt{font:18px 'Ma Shan Zheng','Noto Serif SC',serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.sk{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:3px;background:var(--red);color:#fff;font:15px/1 'Ma Shan Zheng','Noto Serif SC',serif;flex:none}
+#key{position:absolute;right:12px;bottom:12px;margin:0;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);background:var(--bg);padding:5px 10px 5px 6px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none}
+#key .sk+.sk,#key .sk:nth-of-type(2){margin-left:6px}
 .veh{fill:var(--red);stroke:var(--halo);stroke-width:1.6;stroke-linejoin:round}
 #bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 16px 8px}
 .btns{display:flex;gap:8px;align-items:center}
@@ -95,6 +101,7 @@ button:focus-visible,#strip:focus-visible,#tabs a:focus-visible{outline:3px soli
 .sg{position:absolute;top:4px;bottom:4px;border-radius:4px}
 .sg.stay{background:var(--seg);display:flex;align-items:center;justify-content:center;overflow:hidden;font:16px 'Ma Shan Zheng','Noto Serif SC',serif;color:var(--ink);white-space:nowrap}
 .sg.stay.vis{top:9px;bottom:9px}
+.sg.stay.se{background:var(--tint);box-shadow:inset 0 0 0 2px var(--red);color:var(--red)}
 .sg.stay.cur{background:var(--red);color:#fff}
 .sg.stay.sm span{display:none}
 .sg.leg{background:var(--red);top:15px;bottom:15px;min-width:3px;border-radius:2px}
@@ -121,6 +128,7 @@ aside h2{font-size:20px;margin:16px 0 6px}
 .row.cur{background:var(--tint)}
 .row .dt{color:var(--mut);font-size:13px;padding-top:2px}
 .row svg{width:20px;height:20px;fill:var(--red);margin-top:1px}
+.row .sk{margin-top:1px}
 .row b{display:block;font-weight:600;font-size:15px}
 .row b i{font:normal 17px 'Ma Shan Zheng','Noto Serif SC',serif;margin-right:4px}
 .row small{display:block;color:var(--mut);font-size:13px}
@@ -161,6 +169,7 @@ aside h2{font-size:20px;margin:16px 0 6px}
   <div id="map">
    <svg id="svg" role="img" aria-label="Map of the trip's route"><g id="geo"><path id="grat" class="grat"/><g id="lands"></g></g><g id="ov"></g></svg>
    <p id="msg">Loading coastlines…</p>
+   <p id="key"><span class="sk" aria-hidden="true">起</span>Start <span class="sk" aria-hidden="true">终</span>End</p>
   </div>
   <div id="bar">
    <div class="btns">
@@ -202,15 +211,6 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 // Places (city centres or hotel districts); c = country code for shading the map
 const N={
- zrh:{en:'Zurich',hz:'苏黎世',ll:[8.5417,47.3769],c:'756',p:'rbtl'},
- cdg:{en:'Paris CDG',hz:'巴黎',ll:[2.5479,49.0097],c:'250',p:'ltbr'},
- brg:{en:'Bregenz',hz:'布雷根茨',ll:[9.7471,47.5031],c:'040',p:'rtbl'},
- muc:{en:'Munich',hz:'慕尼黑',ll:[11.576,48.137],c:'276',p:'trbl'},
- ist:{en:'Istanbul',hz:'伊斯坦布尔',ll:[28.7519,41.2753],c:'792',p:'tbrl'},
- doh:{en:'Doha',hz:'多哈',ll:[51.6081,25.2731],c:'634',p:'brlt'},
- auh:{en:'Abu Dhabi',hz:'阿布扎比',ll:[54.6511,24.433],c:'784',p:'brlt'},
- mad:{en:'Madrid',hz:'马德里',ll:[-3.7038,40.4168],c:'724',p:'tlbr'},
- ace:{en:'Lanzarote',hz:'兰萨罗特',ll:[-13.6052,28.9455],c:'724',p:'brtl'},
  hkg:{en:'Hong Kong',hz:'香港',ll:[114.1716,22.2953],c:'344',p:'brlt'},
  ckg:{en:'Chongqing',hz:'重庆',ll:[106.55,29.56],c:'156',p:'rbtl'},
  ctu:{en:'Chengdu',hz:'成都',ll:[104.07,30.66],c:'156',p:'ltbr'},
@@ -262,8 +262,6 @@ const N={
  kwe:{en:'Guiyang',hz:'贵阳',ll:[106.71,26.58],c:'156',p:'rbtl'},
  nng:{en:'Nanning',hz:'南宁',ll:[108.37,22.82],c:'156',p:'lbtr'},
  kwl:{en:'Guilin',hz:'桂林',ll:[110.29,25.27],c:'156',p:'rtlb'},
- yso:{en:'Yangshuo',hz:'阳朔',ll:[110.49,24.78],c:'156',p:'rblt'},
- pzh:{en:'Panzhou',hz:'盘州',ll:[104.47,25.71],c:'156',p:'tbrl'},
  shl:{en:'Shilin',hz:'石林',ll:[103.33,24.77],c:'156',p:'rbtl'},
  dli:{en:'Dali',hz:'大理',ll:[100.16,25.69],c:'156',p:'lbtr'},
  dig:{en:'Shangri-La',hz:'香格里拉',ll:[99.7,27.83],c:'156',p:'ltrb'},
@@ -274,10 +272,9 @@ const N={
 // Trips, from the itinerary spreadsheets. stay: [[nights, hotel], ...] (addresses left out of this public copy)
 // visit: a day trip or stop; back: return to the current hotel; tod: rough time of day when none is set
 // px: extra rows for the place card; lx: extra rows for the leg card
+// from: where the trip starts (and the hotel there, if the trip starts with a stay)
 const TR=[
-{id:'apr-2024',tab:'Apr 2024',sub:'Zurich → China → Zurich · 19 April – 20 May 2024',start:'2024-04-19',end:'2024-05-20',legs:[
- {f:'zrh',t:'cdg',m:'air',no:'AF 1815',codes:'ZRH–CDG',d:'2024-04-19',dep:'18:55',arr:'20:15',note:'Terminal 1'},
- {f:'cdg',t:'hkg',m:'air',no:'AF 188',codes:'CDG–HKG',d:'2024-04-19',dep:'23:20',arr:'17:20',arrD:'2024-04-20'},
+{id:'apr-2024',tab:'Apr 2024',sub:'Hong Kong → Chongqing → Beijing → Hainan → Hong Kong · 20 April – 19 May 2024',start:'2024-04-20',end:'2024-05-19',from:{n:'hkg'},legs:[
  {f:'hkg',t:'ckg',m:'air',no:'HX 496',codes:'HKG–CKG',d:'2024-04-20',dep:'21:20',arr:'23:45',stay:[[2,'Atour Hotel Chongqing Liziba Lianglukou Subway Station']]},
  {f:'ckg',t:'ctu',m:'rail',d:'2024-04-22',stay:[[3,'Holiday Inn Express Chengdu Tianfu Square']]},
  {f:'ctu',t:'can',m:'air',no:'ZH 9444',codes:'TFU–CAN',d:'2024-04-25',dep:'18:00',arr:'20:25',note:'Terminal 2',stay:[[2,'True Go Hotel Guangzhou International Conference Center']]},
@@ -289,21 +286,15 @@ const TR=[
  {f:'hkg',t:'syx',m:'air',no:'HX 161',codes:'HKG–SYX',d:'2024-05-15',dep:'11:05',arr:'12:45',note:'Terminal 1',stay:[[2,'Sanya Tropical Coast Hotel']]},
  {f:'syx',t:'hak',m:'rail',d:'2024-05-17',stay:[[2,'Hainan Jingshan Hotel']]},
  {f:'hak',t:'hkg',m:'air',no:'CX 313',codes:'HAK–HKG',d:'2024-05-19',dep:'16:30',arr:'18:05',note:'Terminal 2'},
- {f:'hkg',t:'cdg',m:'air',no:'AF 185',codes:'HKG–CDG',d:'2024-05-19',dep:'22:05',arr:'05:45',arrD:'2024-05-20'},
- {f:'cdg',t:'zrh',m:'air',no:'AF 1114',codes:'CDG–ZRH',d:'2024-05-20',dep:'09:10',arr:'10:25'}
 ]},
-{id:'sep-2024',tab:'Sep 2024',sub:'Taicang → Shanghai → Munich · 13–23 September 2024',start:'2024-09-13',end:'2024-09-23',legs:[
+{id:'sep-2024',tab:'Sep 2024',sub:'Taicang → Nanjing → Ningbo → Shanghai · 13–22 September 2024',start:'2024-09-13',end:'2024-09-22',from:{n:'tcg'},legs:[
  {f:'tcg',t:'suz',m:'road',no:'Taxi',d:'2024-09-13',stay:[[2,'Ji Hotel Garden Hotel Suzhou']]},
  {f:'suz',t:'nkg',m:'rail',d:'2024-09-15',tod:'night',note:'Night train',stay:[[2,'Atour Hotel Nanjing Xuanwumen']]},
  {f:'nkg',t:'hgh',m:'rail',d:'2024-09-17',tod:'noon',note:'Around noon',stay:[[2,'Holiday Inn Express Hangzhou Westlake East']]},
  {f:'hgh',t:'ngb',m:'rail',d:'2024-09-19',tod:'morning',note:'Morning train',stay:[[1,'Wyndham Grand Plaza Royale Ningbo']]},
  {f:'ngb',t:'sha',m:'rail',d:'2024-09-20',tod:'morning',note:'Morning train',stay:[[2,'Country Inn & Suite by Radisson Shanghai Railway Station']]},
- {f:'sha',t:'muc',m:'air',no:'LH 727',codes:'PVG–MUC',d:'2024-09-22',dep:'23:35',arr:'06:50',arrD:'2024-09-23',note:'Maglev to Pudong first · Terminal 2'}
 ]},
-{id:'oct-2024',tab:'Oct 2024',sub:'Bregenz → Hong Kong → Bregenz · 17 October – 4 November 2024',start:'2024-10-17',end:'2024-11-04',legs:[
- {f:'brg',t:'zrh',m:'rail',no:'EC 194',d:'2024-10-17',dep:'13:00',arr:'14:16',st:'Bregenz → Zürich'},
- {f:'zrh',t:'ist',m:'air',no:'TK 1910',codes:'ZRH–IST',d:'2024-10-17',dep:'18:50',arr:'22:50'},
- {f:'ist',t:'hkg',m:'air',no:'TK 70',codes:'IST–HKG',d:'2024-10-18',dep:'01:35',arr:'17:05',stay:[[2,'USA Hostel Hong Kong']]},
+{id:'oct-2024',tab:'Oct 2024',sub:'Hong Kong → Wuhan → Xi\'an → Dalian → Tianjin · 18 October – 3 November 2024',start:'2024-10-18',end:'2024-11-03',from:{n:'hkg',stay:[[2,'USA Hostel Hong Kong']]},legs:[
  {f:'hkg',t:'fos',m:'rail',d:'2024-10-20',dep:'08:30',st:'Hong Kong West Kowloon → Guangzhou South',note:'Leave time for border control',stay:[[1,'7Days Inn Foshan Qiandeng Lake']]},
  {f:'fos',t:'dgg',m:'rail',d:'2024-10-21',st:'Foshan/Guangzhou → Humen',stay:[[1,'Vienna Hotel Dongguan Humen Wanda Plaza']]},
  {f:'dgg',t:'csx',m:'rail',d:'2024-10-22',stay:[[1,'北极星酒店（长沙高铁南站店）']]},
@@ -316,14 +307,8 @@ const TR=[
  {f:'xiy',t:'dlc',m:'air',no:'MU 6177',codes:'XIY–DLC',d:'2024-10-31',dep:'08:45',arr:'10:50',note:'China Eastern',stay:[[1,'Sun Moon Lake Hotel Dalian']]},
  {f:'dlc',t:'she',m:'rail',d:'2024-11-01',stay:[[1,'Jinjiang Inn Shenyang Zhongshan Park']]},
  {f:'she',t:'tsn',m:'rail',d:'2024-11-02',stay:[[1,'UrCove by Hyatt Tianjin West Railway']]},
- {f:'tsn',t:'doh',m:'air',no:'QR 893',codes:'PKX–DOH',d:'2024-11-03',dep:'01:25',arr:'05:55',note:'Leaves from Beijing Daxing'},
- {f:'doh',t:'muc',m:'air',no:'QR 57',codes:'DOH–MUC',d:'2024-11-03',dep:'09:10',arr:'13:25'},
- {f:'muc',t:'brg',m:'rail',no:'EC 98',d:'2024-11-04',dep:'16:53',arr:'18:58',st:'München → Bregenz'}
 ]},
-{id:'sep-2025',tab:'Sep 2025',sub:'Bregenz → Beijing → Harbin → Bregenz · 5 September – 6 October 2025',start:'2025-09-05',end:'2025-10-06',legs:[
- {f:'brg',t:'zrh',m:'rail',no:'EC 290',d:'2025-09-05',dep:'07:00',arr:'08:16',note:'Stations not listed; Bregenz to Zürich assumed'},
- {f:'zrh',t:'auh',m:'air',no:'EY 144',d:'2025-09-05',dep:'11:15',arr:'19:15',note:'Airports not listed; Zürich to Abu Dhabi assumed'},
- {f:'auh',t:'pek',m:'air',no:'EY 888',d:'2025-09-05',dep:'21:15',arr:'08:50',arrD:'2025-09-06',note:'Lands at Beijing Daxing'},
+{id:'sep-2025',tab:'Sep 2025',sub:'Beijing → Xining → Chongqing → Shenzhen → Harbin → Beijing · 6 September – 5 October 2025',start:'2025-09-06',end:'2025-10-05',from:{n:'pek'},legs:[
  {f:'pek',t:'sjw',m:'rail',no:'G609',d:'2025-09-06',dep:'14:22',arr:'15:30',st:'Beijing Fengtai → Shijiazhuang',note:'Daxing Airport Express and Line 10 to Fengtai first',stay:[[1,"Jinjiang Inn Shijiazhuang Ping'an Street"]]},
  {f:'sjw',t:'tyn',m:'rail',no:'G623',d:'2025-09-07',dep:'09:35',arr:'11:06',st:'Shijiazhuang → Taiyuan South',stay:[[1,'Goldmet Inn Taiyuan Dananamen']]},
  {f:'tyn',t:'het',m:'rail',no:'D2790',d:'2025-09-08',dep:'08:40',arr:'12:09',st:'Taiyuan South → Hohhot East',stay:[[1,'Hohhot Shanghua Boutique Hotel']]},
@@ -350,12 +335,8 @@ const TR=[
  {f:'tna',t:'cgq',m:'rail',no:'G1196',d:'2025-10-02',dep:'07:31',arr:'14:20',st:'Jinan East → Changchun West',stay:[[1,'Jinjiang Inn Changchun Renmin Avenue Guilin Road']]},
  {f:'cgq',t:'hrb',m:'rail',no:'G705',d:'2025-10-03',dep:'10:48',arr:'11:44',stay:[[2,'Central Street Apartment 1']]},
  {f:'hrb',t:'pek',m:'rail',no:'G906',d:'2025-10-05',dep:'09:38',arr:'14:26',st:'Harbin → Beijing Chaoyang'},
- {f:'pek',t:'auh',m:'air',no:'EY 889',d:'2025-10-05',dep:'19:15',arr:'00:05',arrD:'2025-10-06',note:'Didi to the airport first'},
- {f:'auh',t:'zrh',m:'air',no:'EY 143',d:'2025-10-06',dep:'02:25',arr:'07:00',note:'Airports not listed; Abu Dhabi to Zürich assumed'},
- {f:'zrh',t:'brg',m:'rail',no:'ED 99',d:'2025-10-06',dep:'09:43',arr:'11:00',note:'Stations not listed; Zürich to Bregenz assumed'}
 ]},
-{id:'dec-2025',tab:'Dec 2025',sub:'Madrid → Taiwan → Tibet → Hainan → Lanzarote · 26 November – 28 December 2025',start:'2025-11-26',end:'2025-12-28',legs:[
- {f:'mad',t:'pek',m:'air',no:'CA 908',codes:'MAD–PEK',d:'2025-11-26',dep:'12:20',arr:'06:30',arrD:'2025-11-27',note:'Air China'},
+{id:'dec-2025',tab:'Dec 2025',sub:'Beijing → Taiwan → Tibet → Hong Kong → Hainan → Chongqing · 27 November – 27 December 2025',start:'2025-11-27',end:'2025-12-27',from:{n:'pek'},legs:[
  {f:'pek',t:'tpa',m:'air',no:'CA 185',codes:'PEK–TPE',d:'2025-11-27',dep:'08:20',arr:'11:40',note:'Taiwan Arrival Card needed'},
  {f:'tpa',t:'tnn',m:'rail',d:'2025-11-27',tod:'noon',note:'The hotel is right next to Tainan station',stay:[[1,'Tie Dao Hotel']]},
  {f:'tnn',t:'khh',m:'rail',d:'2025-11-27',tod:'afternoon',visit:1},
@@ -377,13 +358,9 @@ const TR=[
  {f:'szx',t:'hkg',m:'rail',d:'2025-12-13',note:'Train not chosen yet',stay:[[5,'Best Western Hotel Causeway Bay']],px:[['Ideas','Macao, Kennedy Town, North Point']]},
  {f:'hkg',t:'syx',m:'air',no:'UO 250',codes:'HKG–SYX',d:'2025-12-18',dep:'18:10',arr:'19:55',note:'HK Express',stay:[[2,'Swissôtel Sanya Yalong Bay'],[2,'Sanya Luyi Sea View Hotel'],[2,'Phoenix Island Resort Sanya']]},
  {f:'syx',t:'hak',m:'rail',d:'2025-12-24',note:'Train not chosen yet',stay:[[3,'Jinjiang Inn Select Haikou Qilou Old Street Binhai Avenue']]},
- {f:'hak',t:'ckg',m:'air',no:'HU 7471',codes:'HAK–CKG',d:'2025-12-27',dep:'16:00',note:'Hainan Airlines · a long wait in Chongqing'},
- {f:'ckg',t:'mad',m:'air',no:'HU 727',codes:'CKG–MAD',d:'2025-12-28',dep:'02:30',note:'Hainan Airlines',lx:[['Also listed','A China Southern option via Shenzhen, leaving Haikou at 13:10']]},
- {f:'mad',t:'ace',m:'air',no:'FR 2015',codes:'MAD–ACE',d:'2025-12-28',dep:'11:25',arr:'13:00',note:'Ryanair'}
+ {f:'hak',t:'ckg',m:'air',no:'HU 7471',codes:'HAK–CKG',d:'2025-12-27',dep:'16:00',note:'Hainan Airlines'},
 ]},
-{id:'may-2026',tab:'May 2026',title:'Ten days in Yunnan',sub:'Yangshuo → Kunming → Xishuangbanna → Yangshuo · 8–17 May 2026',start:'2026-05-08',end:'2026-05-17',legs:[
- {f:'yso',t:'pzh',m:'rail',no:'G3760',d:'2026-05-08',dep:'17:09',arr:'21:19',st:'Yangshuo → Panzhou'},
- {f:'pzh',t:'kmg',m:'rail',no:'G2923',d:'2026-05-08',dep:'22:15',arr:'23:34',st:'Panzhou → Kunming South',stay:[[3,'Homeinn · neo Kunming Qingnian Road (如家酒店·neo 昆明青年路店)']],px:[['Sat 9 May','Flights TG 332 and TG 612 land in Kunming at 14:00']]},
+{id:'may-2026',tab:'May 2026',title:'Ten days in Yunnan',sub:'Kunming → Dali → Lijiang → Xishuangbanna → Kunming · 8–17 May 2026',start:'2026-05-08',end:'2026-05-17',from:{n:'kmg',stay:[[3,'Homeinn · neo Kunming Qingnian Road (如家酒店·neo 昆明青年路店)']]},legs:[
  {f:'kmg',t:'shl',m:'rail',no:'D8612',d:'2026-05-10',dep:'09:09',arr:'09:56',st:'Kunming → Shilin West',note:'Buy food the day before',visit:1,px:[['Plan','Didi to the Stone Forest']]},
  {f:'shl',t:'kmg',m:'rail',no:'D8719',d:'2026-05-10',dep:'17:22',arr:'18:12',back:1,note:'Dinner in Kunming'},
  {f:'kmg',t:'dli',m:'rail',no:'C8692',d:'2026-05-11',dep:'09:35',arr:'11:44',stay:[[1,'The Ancient City with Wind and Snow of Diffuse Floral Store (风雪故城·大理古城漫花店)']]},
@@ -392,12 +369,9 @@ const TR=[
  {f:'ljg',t:'htx',m:'rail',d:'2026-05-14',tod:'morning',visit:1,note:'Trains not chosen yet'},
  {f:'htx',t:'ljg',m:'rail',d:'2026-05-14',tod:'evening',back:1,note:'Trains not chosen yet'},
  {f:'ljg',t:'jhg',m:'rail',no:'C396',d:'2026-05-15',dep:'09:10',arr:'17:55',note:'Buy food the day before',stay:[[2,'Xishuangbanna Jinghong SKY Luxury Riverside Boutique Hotel (西双版纳景洪SKY轻奢江景美宿)']]},
- {f:'jhg',t:'kmg',m:'rail',no:'C382',d:'2026-05-17',dep:'08:46',arr:'12:04',st:'Xishuangbanna → Kunming South',lx:[['Also listed','Flights TG 613, TG 315 and LH 763 from Kunming: 15:20–16:30, 18:50–21:50, 01:45–06:35']]},
- {f:'kmg',t:'kwe',m:'rail',no:'G2890',d:'2026-05-17',dep:'13:06',arr:'15:38',st:'Kunming South → Guiyang North'},
- {f:'kwe',t:'yso',m:'rail',no:'G2263',d:'2026-05-17',dep:'16:15',arr:'18:50',st:'Guiyang North → Yangshuo'}
+ {f:'jhg',t:'kmg',m:'rail',no:'C382',d:'2026-05-17',dep:'08:46',arr:'12:04',st:'Xishuangbanna → Kunming South'},
 ]},
-{id:'dec-2026',tab:'Dec 2026',sub:'Madrid → Chengdu → Shanghai → Madrid · 19 December 2026 – 10 January 2027',start:'2026-12-19',end:'2027-01-10',legs:[
- {f:'mad',t:'can',m:'air',no:'CZ 378',codes:'MAD–CAN',d:'2026-12-19',dep:'10:50',arr:'06:30',arrD:'2026-12-20',note:'China Southern · Madrid T4S → Guangzhou T2'},
+{id:'dec-2026',tab:'Dec 2026',sub:'Guangzhou → Chengdu → Shanghai → Beijing · 20 December 2026 – 9 January 2027',start:'2026-12-20',end:'2027-01-09',from:{n:'can'},legs:[
  {f:'can',t:'ctu',m:'air',no:'CZ 3471',codes:'CAN–CTU',d:'2026-12-20',dep:'13:30',arr:'16:00',note:'China Southern · Guangzhou T2 → Chengdu Shuangliu T1',stay:[[3,'JI HOTEL Chengdu Chunxi Road Taisheng South Road']]},
  {f:'ctu',t:'ckg',m:'rail',no:'G8611',d:'2026-12-23',dep:'10:40',arr:'11:42',st:'Chengdu East → Shapingba',note:'1st class',stay:[[2,'ISBELLO Lixin Landmark High Altitude Hotel (Jiefangbei Branch)']]},
  {f:'ckg',t:'xiy',m:'rail',no:'G1834',d:'2026-12-25',dep:'10:57',arr:'16:19',st:"Chongqing West → Xi'an North",note:'1st class',stay:[[2,"ATOUR Xi'an Bell and Drum Tower Square"]],px:[['Sat 26 Dec','Mausoleum of Qin Shi Huang, booked']]},
@@ -408,7 +382,6 @@ const TR=[
  {f:'nkg',t:'suz',m:'rail',no:'G7009',d:'2027-01-04',dep:'10:58',arr:'12:12',st:'Nanjing → Suzhou',note:'1st class',stay:[[2,'PAN PACIFIC Suzhou']],px:[['Included','Unlimited access to the Panmen Scenic Area']]},
  {f:'suz',t:'sha',m:'rail',no:'G7587',d:'2027-01-06',dep:'10:57',arr:'11:23',st:'Suzhou → Shanghai Hongqiao',note:'2nd class',stay:[[3,'HOTEL CHALET Shanghai']]},
  {f:'sha',t:'pek',m:'air',no:'CA 1534',codes:'SHA–PEK',d:'2027-01-09',dep:'16:30',arr:'19:00',note:'Air China · Hongqiao T2 → Beijing Capital T3'},
- {f:'pek',t:'mad',m:'air',no:'CA 907',codes:'PEK–MAD',d:'2027-01-10',dep:'01:55',arr:'07:20',note:'Air China · Beijing Capital T3 → Madrid T1'}
 ]}
 ];
 
@@ -426,7 +399,7 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const nightsOf=l=>l.stay?l.stay.reduce((s,h)=>s+h[0],0):0;
 
 // Projection: one fixed base drawing in a 1000-unit box; the camera zooms it
-const proj=d3.geoAzimuthalEqualArea().rotate([-78,-36]).clipAngle(110);
+const proj=d3.geoAzimuthalEqualArea().rotate([-105,-33]).clipAngle(110);
 proj.fitExtent([[0,0],[1000,1000]],{type:'MultiPoint',coordinates:Object.values(N).map(c=>c.ll)});
 Object.values(N).forEach(c=>c.xy=proj(c.ll));
 const bbox=pts=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of pts){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return[[x0,y0],[x1,y1]]};
@@ -437,7 +410,9 @@ const nodeBox=k=>grow(bbox([N[k].xy]),MIN*1.3);
 function prep(tr){
  const L=tr.L=tr.legs,t0=tr.T0=utc(tr.start),dn=s=>Math.round((utc(s)-t0)/864e5);
  tr.days=dn(tr.end)+1;
- let km=0,home=-1;const cities=new Set(),cs=new Set();
+ const F=tr.from;F.t=F.n;F.arrDay=0;
+ console.assert(F.n===L[0].f,tr.id);
+ let km=0,home=F.stay?F:null;const cities=new Set(F.stay?[F.n]:[]),cs=new Set();
  L.forEach((l,i)=>{
   const a=N[l.f].ll,b=N[l.t].ll,ip=d3.geoInterpolate(a,b),n=l.m==='air'?80:16;
   cs.add(N[l.f].c);cs.add(N[l.t].c);
@@ -450,7 +425,7 @@ function prep(tr){
   l.day=dn(l.d);l.arrDay=dn(l.arrD||l.d);
   l.a0=l.dep?l.day+hm(l.dep):l.day+(TOD[l.tod]??.45);
   l.a1=l.arr?l.arrDay+hm(l.arr):null;
-  if(l.stay)home=i;else if(!l.back&&!l.visit)home=-1;
+  if(l.stay)home=l;else if(!l.back&&!l.visit)home=null;
   l.home=home;
   if(l.stay||l.visit)cities.add(l.t);
  });
@@ -461,12 +436,13 @@ function prep(tr){
   if(l.a1<l.a0+.01)l.a1=l.a0+.01;
   if(l.visit)l.trip=n&&n.back?'day trip':'stop';
  });
- tr.DMAX=Math.min(tr.days-.01,L[L.length-1].a1+.12);
+ tr.DMAX=Math.max(tr.days-.01,L[L.length-1].a1+.05);
  tr.km=km;tr.cs=cs;tr.nCities=cities.size;
  tr.flights=L.filter(l=>l.m==='air').length;tr.trains=L.filter(l=>l.m==='rail').length;
- tr.nights=L.reduce((s,l)=>s+nightsOf(l),0);
+ tr.nights=nightsOf(F)+L.reduce((s,l)=>s+nightsOf(l),0);
  tr.box=bbox(L.flatMap(l=>l.bp));
  tr.keys=[...new Set(L.flatMap(l=>[l.f,l.t]))];
+ tr.sKey=F.n;tr.eKey=L[L.length-1].t;
  tr.title=tr.title||(tr.nCities<10?WORD[tr.nCities]:tr.nCities)+' cities in '+tr.days+' days';
 }
 TR.forEach(prep);
@@ -481,7 +457,7 @@ function stateAt(D){
  }
  return{kind:'place',prev:L.length-1,node:L[L.length-1].t,key:'p'+(L.length-1)};
 }
-const placeKind=i=>i<0?'start':i===L.length-1?'end':L[i].stay?'stay':L[i].back&&L[i].home>=0?'back':L[i].visit?'visit':'transfer';
+const placeKind=i=>i<0?'start':i===L.length-1?'end':L[i].stay?'stay':L[i].back&&L[i].home?'back':L[i].visit?'visit':'transfer';
 
 // Map
 const svg=d3.select('#svg'),gGeo=d3.select('#geo'),mapEl=$('map');
@@ -509,7 +485,7 @@ Promise.all([
  import('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm')
 ]).then(([w,tj])=>{
  const topo=w.default;
- const fs=tj.feature(topo,topo.objects.countries).features.filter(f=>d3.geoDistance(d3.geoCentroid(f),[78,36])<2);
+ const fs=tj.feature(topo,topo.objects.countries).features.filter(f=>d3.geoDistance(d3.geoCentroid(f),[105,33])<1.3);
  $('lands').innerHTML=fs.map(f=>{const d=path(f);return d?'<path class="cty" data-c="'+esc(f.id)+'" d="'+d+'"/>':''}).join('');
  paintLands();
  $('msg').hidden=true;
@@ -523,10 +499,15 @@ let legEls=[],ndEls={},veh,vA,vR,vC;
 function buildOverlay(){
  $('ov').innerHTML=
   L.map(l=>'<g class="'+l.m+'"><path class="gc"/><path class="gh"/><path class="cs"/><path class="mn"/>'+(l.m==='rail'?'<path class="ti"/>':'')+'</g>').join('')+
-  trip.keys.map(k=>'<g class="nd" data-n="'+k+'"><title>'+esc(N[k].en)+'</title><circle class="hit" r="18"/><circle class="pulse" r="7"/><circle class="dot" r="4.5"/><text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>').join('')+
+  [...trip.keys].sort((a,b)=>([trip.sKey,trip.eKey].includes(a))-([trip.sKey,trip.eKey].includes(b))).map(k=>{
+   const g=(k===trip.sKey?'起':'')+(k===trip.eKey?'终':''),ttl=(g==='起'?'Start: ':g==='终'?'End: ':g?'Start and end: ':'')+N[k].en;
+   return '<g class="nd'+(g?' se':'')+'" data-n="'+k+'"><title>'+esc(ttl)+'</title><circle class="hit" r="'+(g?24:18)+'"/><circle class="pulse" r="'+(g?13:7)+'"/><circle class="dot" r="4.5"/>'+
+    (g?'<rect class="sl" rx="4" width="24"/>'+[...g].map(ch=>'<text class="slt">'+ch+'</text>').join(''):'')+
+    '<text class="lab"><tspan class="hz">'+esc(N[k].hz)+'</tspan><tspan class="en" dx="5">'+esc(N[k].en)+'</tspan></text></g>';
+  }).join('')+
   '<g id="veh"><path class="veh" id="vA" d="'+PLANE+'"/><path class="veh" id="vR" d="'+TRAIN+'"/><path class="veh" id="vC" d="'+CAR+'"/></g>';
  legEls=[...$('ov').children].slice(0,L.length).map(g=>{const q=c=>g.querySelector('.'+c);return{gc:q('gc'),gh:q('gh'),cs:q('cs'),mn:q('mn'),ti:q('ti')}});
- ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab')}});
+ ndEls={};$('ov').querySelectorAll('.nd').forEach(g=>{ndEls[g.dataset.n]={g,dot:g.querySelector('.dot'),pl:g.querySelector('.pulse'),hit:g.querySelector('.hit'),lab:g.querySelector('.lab'),sl:g.querySelector('.sl'),slt:[...g.querySelectorAll('.slt')]}});
  veh=$('veh');vA=$('vA');vR=$('vR');vC=$('vC');
 }
 const sc=p=>[p[0]*T.k+T.x,p[1]*T.k+T.y];
@@ -540,7 +521,8 @@ function partial(l,f){
 }
 const ease=d3.easeSinInOut;
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-const lbox=(p,x,y,w)=>p==='r'?[x+10,y-13,x+10+w,y+9]:p==='l'?[x-10-w,y-13,x-10,y+9]:p==='t'?[x-w/2,y-34,x+w/2,y-11]:[x-w/2,y+9,x+w/2,y+31];
+const lbox=(p,x,y,w,hw,hh)=>p==='r'?[x+hw+4,y-13,x+hw+4+w,y+9]:p==='l'?[x-hw-4-w,y-13,x-hw-4,y+9]:p==='t'?[x-w/2,y-hh-28,x+w/2,y-hh-5]:[x-w/2,y+hh+3,x+w/2,y+hh+25];
+const half=n=>n.sl?[12,n.slt.length>1?21:12]:[6,6];
 
 function draw(){
  const s=stateAt(D),visited=new Set([L[0].f]);
@@ -558,8 +540,8 @@ function draw(){
  // places and labels, placed greedily so they never overlap
  const now=s.kind==='place'?s.node:null,ends=s.kind==='leg'?[L[s.i].f,L[s.i].t]:[];
  const pos={},boxes=[];
- trip.keys.forEach(k=>{const q=sc(N[k].xy);pos[k]=q;boxes.push([q[0]-6,q[1]-6,q[0]+6,q[1]+6])});
- const pr=k=>k===now?4:ends.includes(k)?3:visited.has(k)?2:1;
+ trip.keys.forEach(k=>{const q=sc(N[k].xy),[hw,hh]=half(ndEls[k]);pos[k]=q;boxes.push([q[0]-hw-2,q[1]-hh-2,q[0]+hw+2,q[1]+hh+2])});
+ const pr=k=>k===now?4:ends.includes(k)||ndEls[k].sl?3:visited.has(k)?2:1;
  [...trip.keys].sort((a,b)=>pr(b)-pr(a)).forEach(k=>{
   const n=ndEls[k],[x,y]=pos[k],c=N[k];
   const off=x<-60||y<-60||x>W+60||y>H+60;
@@ -569,19 +551,24 @@ function draw(){
   n.dot.setAttribute('class','dot'+(visited.has(k)?' v':''));
   n.dot.setAttribute('r',k===now?6.5:4.5);
   for(const el of[n.dot,n.pl,n.hit]){el.setAttribute('cx',x);el.setAttribute('cy',y)}
+  const[hw,hh]=half(n);
+  if(n.sl){
+   n.sl.setAttribute('x',x-12);n.sl.setAttribute('y',y-hh);n.sl.setAttribute('height',2*hh);
+   n.slt.forEach((t,j)=>{t.setAttribute('x',x);t.setAttribute('y',n.slt.length>1?y+(j?10:-10):y)});
+  }
   const w=c.hz.length*21+5+c.en.length*7.3;
   let placed=null;
   for(const p of c.p){
-   const b=lbox(p,x,y,w);
+   const b=lbox(p,x,y,w,hw,hh);
    if(b[0]>2&&b[2]<W-2&&b[1]>2&&b[3]<H-2&&!boxes.some(o=>overlap(o,b))){placed=[p,b];break}
   }
-  if(!placed&&pr(k)>=3)placed=[c.p[0],lbox(c.p[0],x,y,w)];
+  if(!placed&&pr(k)>=3)placed=[c.p[0],lbox(c.p[0],x,y,w,hw,hh)];
   if(!placed){n.lab.style.display='none';return}
   const[p,b]=placed;boxes.push(b);
   n.lab.style.display='';
   n.lab.setAttribute('text-anchor',p==='r'?'start':p==='l'?'end':'middle');
-  n.lab.setAttribute('x',p==='r'?x+10:p==='l'?x-10:x);
-  n.lab.setAttribute('y',p==='t'?y-14:p==='b'?y+27:y+6);
+  n.lab.setAttribute('x',p==='r'?x+hw+4:p==='l'?x-hw-4:x);
+  n.lab.setAttribute('y',p==='t'?y-hh-8:p==='b'?y+hh+21:y+6);
  });
  $('head').style.left=(D/DOM*100)+'%';
  const day=Math.min(DOM-1,Math.floor(D));
@@ -596,8 +583,8 @@ const ICON={
  rail:'<svg viewBox="0 0 24 24"><path d="M12 2C8 2 4 2.5 4 6v9.5A3.5 3.5 0 0 0 7.5 19L6 20.5v.5h2.2l2-2h3.6l2 2H18v-.5L16.5 19a3.5 3.5 0 0 0 3.5-3.5V6c0-3.5-3.6-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10H6V6h5zm2 0V6h5v4zm3.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>',
  road:'<svg viewBox="0 0 24 24"><path d="M18.9 6a1.5 1.5 0 0 0-1.4-1h-11a1.5 1.5 0 0 0-1.4 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11z"/></svg>',
  bed:'<svg viewBox="0 0 24 24"><path d="M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9a4 4 0 0 0-4-4z"/></svg>',
- pin:'<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>'
 };
+const SK=g=>'<span class="sk" aria-hidden="true">'+g+'</span>';
 const legName=l=>l.m==='air'?'Flight '+l.no:l.m==='rail'?(l.no?'Train '+l.no:'Train'):(l.no||'By road');
 const legTime=l=>l.dep&&l.arr?l.dep+'–'+l.arr+(l.arrD?' next day':''):l.dep?'Departs '+l.dep:'Time TBD';
 const arrived=l=>legName(l)+' from '+N[l.f].en+(l.arr?', '+l.arr:'');
@@ -608,12 +595,12 @@ let rows=[],rowEls=[];
 const list=$('list');
 function buildList(){
  rows=[{t:'start',d:0}];
- L.forEach((l,i)=>{rows.push({t:'leg',i,d:l.a0+(l.a1-l.a0)*.55});if(l.stay)rows.push({t:'stay',i,d:l.a1+.02})});
+ L.forEach((l,i)=>{rows.push({t:'leg',i,d:l.a0+(l.a1-l.a0)*.55});if(l.stay&&i<L.length-1)rows.push({t:'stay',i,d:l.a1+.02})});
  rows.push({t:'end',d:DMAX});
  list.innerHTML=rows.map((r,j)=>{
   let dt,ic,b,sm;
-  if(r.t==='start'){const l=L[0],c=N[l.f];dt=fmt(0);ic=ICON.pin;b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · start';sm=esc(legName(l)+' to '+N[l.t].en)}
-  else if(r.t==='end'){const l=L[L.length-1],c=N[l.t];dt=fmt(l.arrDay);ic=ICON.pin;b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · end';sm=esc(l.arr?'Arrives '+l.arr:'Arrival time not listed')}
+  if(r.t==='start'){const F=trip.from,l=L[0],c=N[F.n],nt=nightsOf(F);dt=fmt(0);ic=SK('起');b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · start'+(nt?' · '+plural(nt,'night'):'');sm=esc(nt?F.stay.map(h=>h[1]).join(' · '):legName(l)+' to '+N[l.t].en)}
+  else if(r.t==='end'){const l=L[L.length-1],c=N[l.t],nt=nightsOf(l);dt=fmt(l.arrDay);ic=SK('终');b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · end'+(nt?' · '+plural(nt,'night'):'');sm=esc(nt?l.stay.map(h=>h[1]).join(' · '):l.arr?'Arrives '+l.arr:'Arrival time not listed')}
   else if(r.t==='leg'){const l=L[r.i];dt=fmt(l.day);ic=ICON[l.m];b=esc(legName(l)+' · '+N[l.f].en+' → '+N[l.t].en+(l.visit?' · '+l.trip:''));sm=esc(legTime(l)+(l.codes||l.st?' · '+(l.codes||l.st):''))}
   else{const l=L[r.i],c=N[l.t],n=nightsOf(l);dt=fmt(l.arrDay);ic=ICON.bed;b='<i>'+esc(c.hz)+'</i>'+esc(c.en)+' · '+plural(n,'night');sm=esc(l.stay.map(h=>h[1]).join(' · '))}
   return '<li><button class="row" data-r="'+j+'"><span class="dt">'+dt+'</span>'+ic+'<span><b>'+b+'</b><small>'+sm+'</small></span></button></li>';
@@ -634,13 +621,14 @@ let stayEls=[];
 function buildStrip(){
  const segs=[];let t0=0;
  L.forEach((l,i)=>{segs.push({k:'place',a:t0,b:l.a0,prev:i-1});segs.push({k:'leg',a:l.a0,b:l.a1,i});t0=l.a1});
+ segs.push({k:'place',a:t0,b:DMAX,prev:L.length-1});
  $('segs').innerHTML=segs.map(s=>{
   const st='left:'+(s.a/DOM*100)+'%;width:'+((s.b-s.a)/DOM*100)+'%';
   if(s.k==='leg')return '<div class="sg leg'+(L[s.i].m!=='air'?' rl':'')+'" style="'+st+'"></div>';
   const k=placeKind(s.prev);
-  if(k!=='stay'&&k!=='back'&&k!=='visit')return '';
-  const c=N[L[s.prev].t];
-  return '<div class="sg stay'+(k==='visit'?' vis':'')+'" data-p="'+s.prev+'" style="'+st+'" title="'+esc(c.en)+'"><span>'+esc(c.hz)+'</span></div>';
+  if(k==='transfer')return '';
+  const se=k==='start'||k==='end',c=N[s.prev<0?trip.from.n:L[s.prev].t];
+  return '<div class="sg stay'+(se?' se':k==='visit'?' vis':'')+'" data-p="'+s.prev+'" style="'+st+'" title="'+esc((k==='start'?'Start: ':k==='end'?'End: ':'')+c.en)+'"><span>'+esc(c.hz)+'</span></div>';
  }).join('');
  stayEls=[...document.querySelectorAll('.sg.stay')];
  const stp=DOM<=12?2:DOM<=21?4:7;
@@ -651,6 +639,7 @@ function buildStrip(){
 const fitStripLabels=()=>stayEls.forEach(e=>e.classList.toggle('sm',e.clientWidth<e.textContent.length*16+6));
 
 // Card
+const hotelRows=(h,inf)=>{let dd=h.arrDay;(h.stay||[]).forEach(([hn,ht])=>{inf.push(['Hotel',ht+(h.stay.length>1?' · from '+fmt(dd).slice(4)+', '+plural(hn,'night'):'')]);dd+=hn});(h.px||[]).forEach(r=>inf.push(r))};
 function card(s){
  let seal,kind,name,when,inf=[];
  if(s.kind==='leg'){
@@ -666,17 +655,17 @@ function card(s){
  }else{
   const k=placeKind(s.prev);
   if(k==='start'){
-   const n=L[0],c=N[n.f];seal=c.hz;kind='Start';name=c.en;when=fmtY(0);
-   inf=[['Next',nextTxt(n,0)]];
+   const F=trip.from,n=L[0],c=N[F.n],nt=nightsOf(F);seal=c.hz;name=c.en;
+   kind='Start'+(nt?' · '+plural(nt,'night'):'');when=nt?fmt(0)+' – '+fmtY(nt):fmtY(0);
+   hotelRows(F,inf);inf.push(['Next',nextTxt(n,0)]);
   }else if(k==='end'){
-   const l=L[s.prev],c=N[l.t];seal=c.hz;kind='End';name=c.en;when=fmtY(l.arrDay);
-   inf=[['Arrived',arrived(l)],['Trip','Press play to watch it again']];
+   const l=L[s.prev],c=N[l.t],nt=nightsOf(l);seal=c.hz;name=c.en;
+   kind='End'+(nt?' · '+plural(nt,'night'):'');when=nt?fmt(l.arrDay)+' – '+fmtY(l.arrDay+nt):fmtY(l.arrDay);
+   hotelRows(l,inf);inf.push(['Arrived',arrived(l)],['Trip','Press play to watch it again']);
   }else if(k==='stay'||k==='back'){
-   const l=L[s.prev],h=k==='stay'?l:L[l.home],c=N[h.t],n=L[s.prev+1],nt=nightsOf(h);
+   const l=L[s.prev],h=k==='stay'?l:l.home,c=N[h.t],n=L[s.prev+1],nt=nightsOf(h);
    seal=c.hz;name=c.en;kind=plural(nt,'night');when=fmt(h.arrDay)+' – '+fmt(h.arrDay+nt);
-   let dd=h.arrDay;
-   h.stay.forEach(([hn,ht])=>{inf.push(['Hotel',ht+(h.stay.length>1?' · from '+fmt(dd).slice(4)+', '+plural(hn,'night'):'')]);dd+=hn});
-   (h.px||[]).forEach(r=>inf.push(r));
+   hotelRows(h,inf);
    inf.push([k==='back'?'Back':'Arrived',arrived(l)],['Next',nextTxt(n,l.arrDay)]);
   }else{
    const l=L[s.prev],c=N[l.t],n=L[s.prev+1];seal=c.hz;name=c.en;
@@ -763,7 +752,7 @@ function show(tr,o={}){
  $('ttl').textContent=tr.title;$('sub').textContent=tr.sub;
  $('kF').textContent=tr.flights;$('kT').textContent=tr.trains;$('kN').textContent=tr.nights;
  $('km').textContent='≈'+(Math.round(tr.km/100)*100).toLocaleString('en-US')+' km';
- stops=[0,...L.filter(l=>l.stay||l.visit||l.back).map(l=>l.a1+.02),DMAX].sort((a,b)=>a-b);
+ stops=[0,...L.slice(0,-1).filter(l=>l.stay||l.visit||l.back).map(l=>l.a1+.02),DMAX].sort((a,b)=>a-b);
  buildOverlay();buildList();buildStrip();fitStripLabels();paintLands();
  clearTimeout(autoT);svg.interrupt();
  key='';hold=0;D=0;setPlay(false);

@@ -137,15 +137,30 @@ aside h2{font-size:20px;margin:16px 0 6px}
  html,body{height:auto}
  body{display:block}
  main{display:block}
- #map{height:clamp(340px,60vh,620px);flex:none}
+ #map{height:clamp(300px,calc(100svh - 330px),640px);flex:none}
+ #ctl{position:sticky;bottom:0;z-index:5;background:var(--bg);box-shadow:0 -1px 0 var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
  aside{border:0;padding:20px 16px}
  #card{max-height:none;overflow:visible}
  #list{overflow:visible;margin:0 -10px}
 }
 @media(max-width:520px){
- #read{order:-1;flex-basis:100%}
- #bar{justify-content:center}
+ #tabs{padding-top:6px}
+ header{gap:10px;padding:8px 16px 12px}
+ h1{font-size:26px}
+ header p{font-size:14px;margin-top:4px;line-height:1.4}
+ .kpi{gap:2px 14px}
+ .kpi dt,.kpi dd{white-space:nowrap}
+ .kpi dt{font-size:12px}
+ .kpi dd{font-size:18px}
+ #map{height:clamp(250px,calc(100svh - 385px),560px);min-height:0}
+ #bar{padding:8px 12px 2px;gap:4px 8px}
+ #read{order:-1;flex-basis:100%;font-size:17px}
+ .btns{gap:6px}
+ .btns button{min-width:42px;height:42px;padding:0 10px}
+ .btns .pri{width:50px;height:50px}
  .btns button .lbl{display:none}
+ #strip{margin:0 12px}
+ #ticks{margin:2px 12px 6px;height:22px;font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
 </style>
@@ -171,6 +186,7 @@ aside h2{font-size:20px;margin:16px 0 6px}
    <p id="msg">Loading coastlines…</p>
    <p id="key"><span class="sk" aria-hidden="true">起</span>Start <span class="sk" aria-hidden="true">终</span>End</p>
   </div>
+  <div id="ctl">
   <div id="bar">
    <div class="btns">
     <button id="bRe" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
@@ -186,6 +202,7 @@ aside h2{font-size:20px;margin:16px 0 6px}
   </div>
   <div id="strip" role="slider" tabindex="0" aria-label="Trip timeline" aria-valuemin="0" aria-valuemax="32" aria-valuenow="0"><div id="segs"></div><div id="head"></div></div>
   <div id="ticks"></div>
+  </div>
  </section>
  <aside>
   <div id="card">
@@ -631,10 +648,17 @@ function buildStrip(){
   return '<div class="sg stay'+(se?' se':k==='visit'?' vis':'')+'" data-p="'+s.prev+'" style="'+st+'" title="'+esc((k==='start'?'Start: ':k==='end'?'End: ':'')+c.en)+'"><span>'+esc(c.hz)+'</span></div>';
  }).join('');
  stayEls=[...document.querySelectorAll('.sg.stay')];
- const stp=DOM<=12?2:DOM<=21?4:7;
- $('ticks').innerHTML=d3.range(0,DOM+1).map(n=>'<span class="tk" style="left:'+(n/DOM*100)+'%"></span>').join('')+
-  d3.range(0,DOM-2,stp).map(n=>'<span class="tl'+(n?'':' first')+'" style="left:'+(n/DOM*100)+'%">'+fmt(n).slice(4)+'</span>').join('');
+ buildTicks();
  $('strip').setAttribute('aria-valuemax',DOM);
+}
+function buildTicks(){
+ const w=$('strip').clientWidth||600,px=n=>n/DOM*w,lw=n=>fmt(n).slice(4).length*7+2;
+ const ext=n=>n?[px(n)-lw(n)/2,px(n)+lw(n)/2]:[0,lw(0)];
+ const ok=n=>ext(n)[1]<=w;
+ const fits=s=>{let r=-1e9;for(let n=0;n<DOM&&ok(n);n+=s){const[a,b]=ext(n);if(a<r+10)return false;r=b}return true};
+ const base=DOM<=12?2:DOM<=21?4:7,stp=[1,2,3,4,7,14,21].filter(s=>s>=base).find(fits)||28;
+ $('ticks').innerHTML=d3.range(0,DOM+1).map(n=>'<span class="tk" style="left:'+(n/DOM*100)+'%"></span>').join('')+
+  d3.range(0,DOM,stp).filter(ok).map(n=>'<span class="tl'+(n?'':' first')+'" style="left:'+(n/DOM*100)+'%">'+fmt(n).slice(4)+'</span>').join('');
 }
 const fitStripLabels=()=>stayEls.forEach(e=>e.classList.toggle('sm',e.clientWidth<e.textContent.length*16+6));
 
@@ -797,7 +821,7 @@ document.addEventListener('keydown',e=>{
 function resize(){
  W=mapEl.clientWidth||W;H=mapEl.clientHeight||H;
  svg.interrupt();svg.call(zoom.transform,userCam?T:fitT(curBox));
- fitStripLabels();
+ fitStripLabels();buildTicks();
  dirty=true;
 }
 const ro=new ResizeObserver(resize);ro.observe(mapEl);ro.observe(strip);
